@@ -8,7 +8,21 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from .config import get_settings
 from .db import get_engine
-from .routers import auth, bins, export, items, labels, locations, photos, settings, sso, tags, users
+from .routers import (
+    attachments,
+    auth,
+    bins,
+    export,
+    fields,
+    items,
+    labels,
+    locations,
+    photos,
+    settings,
+    sso,
+    tags,
+    users,
+)
 from .services import webhooks
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
@@ -42,7 +56,21 @@ def create_app() -> FastAPI:
         same_site="lax",
         https_only=s.cookie_secure,
     )
-    for module in (auth, users, locations, bins, items, tags, photos, export, labels, settings, sso):
+    for module in (
+        attachments,
+        fields,
+        auth,
+        users,
+        locations,
+        bins,
+        items,
+        tags,
+        photos,
+        export,
+        labels,
+        settings,
+        sso,
+    ):
         app.include_router(module.router)
 
     @app.get("/api/health")

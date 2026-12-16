@@ -2,6 +2,7 @@ from decimal import Decimal
 
 from ..models import Bin, Checkout, Event, Item, Zone
 from ..schemas import BinOut, BinRef, CheckoutOut, EventOut, ItemOut, Location, TagOut
+from . import custom_fields
 
 
 def location_of_zone(zone: Zone | None) -> Location:
@@ -57,6 +58,7 @@ def item_out(i: Item) -> ItemOut:
         tags=[TagOut.model_validate(t) for t in i.tags],
         checkout=checkout_out(i.open_checkout) if i.open_checkout else None,
         **details(i),
+        custom_fields=custom_out(i),
     )
 
 
@@ -84,6 +86,10 @@ def details(i: Item) -> dict:
     }
 
 
+def custom_out(i: Item) -> dict:
+    return dict(i.custom_fields or {})
+
+
 def item_snapshot(i: Item) -> dict:
     """Flat row used for audit payloads and webhook consumers such as Google Sheets."""
     loc = location_of_zone(i.bin.zone if i.bin else None)
@@ -100,6 +106,7 @@ def item_snapshot(i: Item) -> dict:
         "tags": [t.name for t in i.tags],
         "checked_out": i.open_checkout is not None,
         **{k: (v.isoformat() if hasattr(v, "isoformat") else v) for k, v in details(i).items()},
+        "custom": custom_fields.by_name(i),
     }
 
 

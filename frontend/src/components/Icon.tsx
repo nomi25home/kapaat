@@ -8,6 +8,7 @@ const paths: Record<string, string> = {
   back: "M15 18l-6-6 6-6",
   box: "M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8",
   bin: "M4 7h16v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM3 4h18v3H3zM10 11h4",
+  file: "M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8zM14 3v5h5M9 13h6M9 17h6",
   label: "M3 7a2 2 0 0 1 2-2h10l6 7-6 7H5a2 2 0 0 1-2-2zM8 12h.01",
   move: "M5 12h14M13 6l6 6-6 6",
   out: "M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l-5-5 5-5M5 12h12",

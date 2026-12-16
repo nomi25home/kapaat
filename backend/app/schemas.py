@@ -1,6 +1,6 @@
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
@@ -158,6 +158,7 @@ class ItemDetails(BaseModel):
 
 
 class ItemIn(ItemDetails):
+    custom_fields: dict[str, Any] = {}
     name: str = Field(min_length=1, max_length=200)
     category: str = Field(default="", max_length=80)
     qty: int = Field(default=1, ge=0, le=1_000_000)
@@ -174,6 +175,9 @@ class ItemUpdate(ItemDetails):
     qty: int | None = Field(default=None, ge=0, le=1_000_000)
     notes: str | None = None
     tags: list[str] | None = None
+    custom_fields: dict[str, Any] | None = Field(
+        default=None, description="Field id → value; only the given fields change, null clears one."
+    )
 
 
 class BinRef(BaseModel):
@@ -210,6 +214,7 @@ class ItemOut(BaseModel):
     sold_price: float | None
     sold_to: str
     value: float | None
+    custom_fields: dict[str, Any]
 
 
 class Retire(BaseModel):
@@ -251,3 +256,37 @@ class WebhookIn(BaseModel):
     url: str = Field(default="", max_length=500)
     enabled: bool = False
     regenerate_secret: bool = False
+
+
+class AttachmentOut(BaseModel):
+    id: int
+    item_id: int
+    kind: Literal["photo", "document"]
+    original_name: str
+    mime: str
+    size: int
+    created_at: datetime
+    is_cover: bool
+    url: str
+
+
+FieldType = Literal["text", "number", "date", "yes_no", "link"]
+
+
+class FieldDefIn(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+    type: FieldType = "text"
+
+
+class FieldDefUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=60)
+    position: int | None = Field(default=None, ge=0, le=10_000)
+    archived: bool | None = None
+
+
+class FieldDefOut(Orm):
+    id: int
+    name: str
+    type: str
+    position: int
+    archived: bool

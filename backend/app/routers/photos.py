@@ -7,9 +7,11 @@ import httpx
 from fastapi import APIRouter, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from PIL import Image, ImageOps, UnidentifiedImageError
+from sqlalchemy import select
 
 from ..config import get_settings
 from ..deps import CurrentUser, Db
+from ..models import Attachment
 from ..services import vision
 from ..services.events import record
 from ..services.queries import active_bin, get_item
@@ -27,12 +29,16 @@ def photos_dir() -> Path:
     return path
 
 
-async def _store(file: UploadFile) -> str:
+async def _read(file: UploadFile) -> bytes:
     limit = get_settings().max_upload_mb * 1024 * 1024
     data = await file.read(limit + 1)
     if len(data) > limit:
         raise HTTPException(413, f"Photo is larger than {get_settings().max_upload_mb} MB")
-    return save_image_bytes(data)
+    return data
+
+
+async def _store(file: UploadFile) -> str:
+    return save_image_bytes(await _read(file))
 
 
 def save_image_bytes(data: bytes) -> str:
@@ -71,19 +77,36 @@ async def detect_photo(file: UploadFile, user: CurrentUser) -> dict:
 
 @router.post("/items/{item_id}/photo")
 async def upload_item_photo(item_id: int, file: UploadFile, db: Db, user: CurrentUser) -> dict:
+    """Adds a photo and makes it the cover. Earlier photos stay in the item's attachments."""
     item = get_item(db, item_id)
-    name = await _store(file)
-    old, item.photo = item.photo, name
+    data = await _read(file)
+    name = save_image_bytes(data)
+    db.add(
+        Attachment(
+            item_id=item.id, kind="photo", file=name, original_name=file.filename or "photo.jpg",
+            mime="image/jpeg", size=len(data), user_id=user.id,
+        )
+    )  # fmt: skip
+    item.photo = name
     record(db, user, "item", item.id, "photo_updated", {})
     db.commit()
-    _remove(old)
     return {"photo": name}
 
 
 @router.delete("/items/{item_id}/photo", status_code=204)
 def delete_item_photo(item_id: int, db: Db, user: CurrentUser) -> None:
+    """Removes the cover photo; the next photo, if any, becomes the cover."""
     item = get_item(db, item_id)
-    old, item.photo = item.photo, None
+    cover = db.scalar(select(Attachment).where(Attachment.item_id == item.id, Attachment.file == item.photo))
+    old = item.photo
+    item.photo = db.scalar(
+        select(Attachment.file)
+        .where(Attachment.item_id == item.id, Attachment.kind == "photo", Attachment.file != old)
+        .order_by(Attachment.id)
+        .limit(1)
+    )
+    if cover:
+        db.delete(cover)
     db.commit()
     _remove(old)
 

@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { detectItemPhoto, post, upload } from "../api/client";
-import { useBins, useCategories, useInvalidate } from "../api/hooks";
+import { useBins, useCategories, useFields, useInvalidate } from "../api/hooks";
 import type { Bin, Item } from "../api/types";
 import { Icon } from "../components/Icon";
 import { BinPickerSheet, TagInput, ZoneSelect } from "../components/pickers";
+import { CustomFieldInputs, draftToPayload, filledCustom, type CustomDraft } from "../components/customFields";
 import { DetailsFields, draftToInput, emptyDetails } from "../components/details";
 import { TopBar, errorText, useToast, where } from "../components/ui";
 import { useCurrency } from "../App";
@@ -51,6 +52,8 @@ function AddItem({ presetBin }: { presetBin: string | null }) {
   const [binId, setBinId] = useState<number | null>(presetBin ? Number(presetBin) : lastBin());
   const [photo, setPhoto] = useState<File | null>(null);
   const [details, setDetails] = useState(emptyDetails);
+  const [custom, setCustom] = useState<CustomDraft>({});
+  const { data: fields = [] } = useFields();
   const currency = useCurrency();
   const [mode, setMode] = useState<"manual" | "ai">("manual");
   const [detecting, setDetecting] = useState(false);
@@ -92,7 +95,7 @@ function AddItem({ presetBin }: { presetBin: string | null }) {
     }
     setBusy(true);
     try {
-      const item = await post<Item>("/api/items", { name, qty, category, notes, tags, bin_id: bin?.id ?? null, ...input });
+      const item = await post<Item>("/api/items", { name, qty, category, notes, tags, bin_id: bin?.id ?? null, ...input, custom_fields: draftToPayload(custom) });
       if (photo) await upload(`/api/items/${item.id}/photo`, photo);
       try {
         if (bin) localStorage.setItem(LAST_BIN, String(bin.id));
@@ -110,6 +113,7 @@ function AddItem({ presetBin }: { presetBin: string | null }) {
         setTags([]);
         setPhoto(null);
         setDetails(emptyDetails());
+        setCustom({});
       } else {
         nav(`/i/${item.id}`);
       }
@@ -169,7 +173,9 @@ function AddItem({ presetBin }: { presetBin: string | null }) {
         Notes
         <textarea className="input" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional" />
       </label>
-      <DetailsFields value={details} onChange={setDetails} currency={currency} />
+      <DetailsFields value={details} onChange={setDetails} currency={currency} extraFilled={filledCustom(custom)}>
+        <CustomFieldInputs fields={fields} value={custom} onChange={setCustom} />
+      </DetailsFields>
       {mode === "manual" && (
         <label className="field">
           Photo

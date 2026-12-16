@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { get, patch, post, qs } from "./client";
-import type { Bin, Features, HistoryEvent, Item, ItemDetailsInput, LabelPreset, Me, Room, Tag, ValueStats } from "./types";
+import type { Attachment, Bin, CustomValue, Features, FieldDef, HistoryEvent, Item, ItemDetailsInput, LabelPreset, Me, Room, Tag, ValueStats } from "./types";
 
 export const keys = {
   me: ["me"] as const,
@@ -74,6 +74,14 @@ export function useValueStats(where: { room_id?: number; zone_id?: number; bin_i
   });
 }
 
+export function useFields() {
+  return useQuery({ queryKey: ["fields"], queryFn: () => get<FieldDef[]>("/api/fields"), staleTime: 60_000 });
+}
+
+export function useAttachments(itemId: number) {
+  return useQuery({ queryKey: ["attachments", itemId], queryFn: () => get<Attachment[]>(`/api/items/${itemId}/attachments`) });
+}
+
 export function useCategories() {
   return useQuery({ queryKey: ["categories"], queryFn: () => get<string[]>("/api/categories") });
 }
@@ -91,7 +99,7 @@ export function useInvalidate() {
   const qc = useQueryClient();
   return () =>
     Promise.all(
-      ["items", "item", "bins", "bin", "locations", "tags", "history", "categories", "checkouts", "value"].map((k) =>
+      ["items", "item", "bins", "bin", "locations", "tags", "history", "categories", "checkouts", "value", "attachments"].map((k) =>
         qc.invalidateQueries({ queryKey: [k] }),
       ),
     );
@@ -111,7 +119,10 @@ export const itemActions = {
   restore: (id: number) => post<Item>(`/api/items/${id}/restore`),
   update: (
     id: number,
-    body: Partial<Pick<Item, "name" | "category" | "qty" | "notes">> & { tags?: string[] } & Partial<ItemDetailsInput>,
+    body: Partial<Pick<Item, "name" | "category" | "qty" | "notes">> & {
+      tags?: string[];
+      custom_fields?: Record<string, CustomValue | null>;
+    } & Partial<ItemDetailsInput>,
   ) =>
     patch<Item>(`/api/items/${id}`, body),
 };

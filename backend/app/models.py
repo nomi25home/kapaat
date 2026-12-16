@@ -155,6 +155,8 @@ class Item(Base):
     insured: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     sold_price: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
     sold_to: Mapped[str] = mapped_column(String(120), default="", server_default="")
+    # Values for admin-defined fields, keyed by FieldDef.id (as a string).
+    custom_fields: Mapped[dict] = mapped_column(JsonType, default=dict, server_default=text("'{}'"))
     bin: Mapped[Bin | None] = relationship()
     tags: Mapped[list[Tag]] = relationship(secondary=item_tags, order_by="Tag.name")
     open_checkout: Mapped["Checkout | None"] = relationship(
@@ -162,6 +164,33 @@ class Item(Base):
         viewonly=True,
         uselist=False,
     )
+
+
+class Attachment(Base):
+    """A photo or document on an item. The item's cover photo is `Item.photo` (one of these files)."""
+
+    __tablename__ = "attachments"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    item_id: Mapped[int] = mapped_column(ForeignKey("items.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(10))  # photo | document
+    file: Mapped[str] = mapped_column(String(80), unique=True)
+    original_name: Mapped[str] = mapped_column(String(200), default="")
+    mime: Mapped[str] = mapped_column(String(60))
+    size: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(Timestamp, default=utcnow)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class FieldDef(Base):
+    """An admin-defined item field, e.g. "Voltage" (number) or "Manual link" (link)."""
+
+    __tablename__ = "field_defs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(60), unique=True)
+    type: Mapped[str] = mapped_column(String(10))  # text | number | date | yes_no | link
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    archived: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    created_at: Mapped[datetime] = mapped_column(Timestamp, default=utcnow)
 
 
 class Checkout(Base):

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { Item, ItemDetailsInput } from "../api/types";
 import { parseMoney } from "../lib/format";
 
@@ -67,14 +68,19 @@ export function DetailsFields({
   onChange,
   currency,
   open,
+  children,
+  extraFilled = 0,
 }: {
   value: DetailsDraft;
   onChange: (next: DetailsDraft) => void;
   currency: string;
   open?: boolean;
+  /** Extra inputs (custom fields) shown at the end of the section. */
+  children?: ReactNode;
+  extraFilled?: number;
 }) {
   const set = <K extends keyof DetailsDraft>(k: K, v: DetailsDraft[K]) => onChange({ ...value, [k]: v });
-  const filled = filledCount(value);
+  const filled = filledCount(value) + extraFilled;
   const priceError = value.purchase_price.trim() && parseMoney(value.purchase_price) === null;
   return (
     <details className="more" open={open || filled > 0}>
@@ -135,6 +141,7 @@ export function DetailsFields({
           Serial number
           <input className="input mono" maxLength={120} value={value.serial} onChange={(e) => set("serial", e.target.value)} />
         </label>
+        {children}
       </div>
     </details>
   );
