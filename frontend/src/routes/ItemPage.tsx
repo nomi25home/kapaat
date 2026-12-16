@@ -3,6 +3,9 @@ import { Link, useParams } from "react-router-dom";
 import { del, upload } from "../api/client";
 import { itemActions, useCategories, useHistory, useInvalidate, useInventoryMutation, useItem } from "../api/hooks";
 import type { HistoryEvent, Item } from "../api/types";
+import { useCurrency } from "../App";
+import { DetailsFields, draftFromItem, draftToInput } from "../components/details";
+import { formatMoney, parseMoney, warrantyStatus } from "../lib/format";
 import { Icon } from "../components/Icon";
 import { MoveSheet, TagInput } from "../components/pickers";
 import { Empty, Loading, Sheet, TopBar, errorText, fmtDate, useToast, where } from "../components/ui";
@@ -18,6 +21,7 @@ export function ItemPage() {
   const toast = useToast();
   const invalidate = useInvalidate();
   const act = useInventoryMutation((fn: () => Promise<unknown>) => fn());
+  const currency = useCurrency();
 
   if (isLoading) return <Loading />;
   if (error || !item)
@@ -34,6 +38,7 @@ export function ItemPage() {
     act.mutate(fn, { onSuccess: () => toast(ok), onError: (e) => toast(errorText(e), "err") });
 
   const active = item.status === "active";
+  const warranty = warrantyStatus(item.warranty_expires);
 
   const setPhoto = async (file: File | undefined) => {
     if (!file) return;
@@ -69,6 +74,7 @@ export function ItemPage() {
             </span>
             {item.checkout && <span className="badge out">Checked out</span>}
             {!active && <span className="badge retired">Retired</span>}
+            {active && warranty && warranty.tone !== "ok" && <span className={`badge ${warranty.tone === "expired" ? "retired" : "soon"}`}>{warranty.label}</span>}
           </div>
           <dl className="kv">
             <dt>Bin</dt>
@@ -104,6 +110,40 @@ export function ItemPage() {
                 </dd>
               </>
             )}
+            {item.value !== null && (
+              <>
+                <dt>Value</dt>
+                <dd>
+                  {formatMoney(item.value, currency)}
+                  {item.qty !== 1 && item.purchase_price !== null && <span className="muted small"> ({formatMoney(item.purchase_price, currency)} each)</span>}
+                  {item.insured && <span className="muted small"> · insured</span>}
+                </dd>
+              </>
+            )}
+            {(item.purchase_date || item.vendor) && (
+              <>
+                <dt>Bought</dt>
+                <dd>{[item.purchase_date && fmtDate(item.purchase_date), item.vendor].filter(Boolean).join(" · ")}</dd>
+              </>
+            )}
+            {item.warranty_expires && (
+              <>
+                <dt>Warranty</dt>
+                <dd>until {fmtDate(item.warranty_expires)}</dd>
+              </>
+            )}
+            {(item.manufacturer || item.model) && (
+              <>
+                <dt>Make</dt>
+                <dd>{[item.manufacturer, item.model].filter(Boolean).join(" ")}</dd>
+              </>
+            )}
+            {item.serial && (
+              <>
+                <dt>Serial</dt>
+                <dd className="mono">{item.serial}</dd>
+              </>
+            )}
             {item.checkout && (
               <>
                 <dt>Out with</dt>
@@ -120,6 +160,8 @@ export function ItemPage() {
                 <dd>
                   {item.retired_at && fmtDate(item.retired_at)}
                   {item.retire_reason && ` — ${item.retire_reason}`}
+                  {item.sold_price !== null && ` for ${formatMoney(item.sold_price, currency)}`}
+                  {item.sold_to && ` to ${item.sold_to}`}
                 </dd>
               </>
             )}
@@ -177,18 +219,7 @@ export function ItemPage() {
       {sheet === "move" && <MoveSheet itemIds={[item.id]} fromBinId={item.bin?.id} onClose={() => setSheet(null)} />}
       {sheet === "edit" && <EditItemSheet item={item} onClose={() => setSheet(null)} />}
       {sheet === "checkout" && <CheckoutSheet item={item} onClose={() => setSheet(null)} />}
-      {sheet === "retire" && (
-        <Sheet title={`Retire ${item.name}`} onClose={() => setSheet(null)}>
-          <p className="muted small" style={{ margin: 0 }}>It will be hidden from your inventory but kept in history.</p>
-          <div className="stack">
-            {REASONS.map((r) => (
-              <button key={r} className="btn" onClick={() => { run(() => itemActions.retire(item.id, r), `${item.name} retired`); setSheet(null); }}>
-                {r}
-              </button>
-            ))}
-          </div>
-        </Sheet>
-      )}
+      {sheet === "retire" && <RetireSheet item={item} onClose={() => setSheet(null)} />}
     </>
   );
 }
@@ -224,9 +255,13 @@ function EditItemSheet({ item, onClose }: { item: Item; onClose: () => void }) {
   const [category, setCategory] = useState(item.category);
   const [notes, setNotes] = useState(item.notes);
   const [tags, setTags] = useState(item.tags.map((t) => t.name));
+  const [details, setDetails] = useState(() => draftFromItem(item));
   const { data: categories = [] } = useCategories();
   const toast = useToast();
-  const save = useInventoryMutation(() => itemActions.update(item.id, { name, qty, category, notes, tags }));
+  const currency = useCurrency();
+  const save = useInventoryMutation(() =>
+    itemActions.update(item.id, { name, qty, category, notes, tags, ...draftToInput(details).input }),
+  );
   return (
     <Sheet title="Edit item" onClose={onClose}>
       <label className="field">
@@ -252,9 +287,10 @@ function EditItemSheet({ item, onClose }: { item: Item; onClose: () => void }) {
         Notes
         <textarea className="input" value={notes} onChange={(e) => setNotes(e.target.value)} />
       </label>
+      <DetailsFields value={details} onChange={setDetails} currency={currency} />
       <button
         className="btn primary"
-        disabled={!name.trim() || save.isPending}
+        disabled={!name.trim() || save.isPending || !!draftToInput(details).error}
         onClick={() => save.mutate(undefined, { onSuccess: () => { toast("Saved"); onClose(); }, onError: (e) => toast(errorText(e), "err") })}
       >
         Save
@@ -287,6 +323,60 @@ function CheckoutSheet({ item, onClose }: { item: Item; onClose: () => void }) {
       >
         Check out
       </button>
+    </Sheet>
+  );
+}
+
+function RetireSheet({ item, onClose }: { item: Item; onClose: () => void }) {
+  const [selling, setSelling] = useState(false);
+  const [price, setPrice] = useState("");
+  const [buyer, setBuyer] = useState("");
+  const toast = useToast();
+  const currency = useCurrency();
+  const retire = useInventoryMutation((body: { reason: string; sold_price?: string | null; sold_to?: string }) =>
+    itemActions.retire(item.id, body),
+  );
+  const go = (body: { reason: string; sold_price?: string | null; sold_to?: string }) =>
+    retire.mutate(body, {
+      onSuccess: () => {
+        toast(`${item.name} retired`);
+        onClose();
+      },
+      onError: (e) => toast(errorText(e), "err"),
+    });
+  const priceBad = price.trim() !== "" && parseMoney(price) === null;
+  return (
+    <Sheet title={`Retire ${item.name}`} onClose={onClose}>
+      {selling ? (
+        <>
+          <div className="grid2">
+            <label className="field">
+              Sold for ({currency})
+              <input className="input" inputMode="decimal" placeholder="Optional" value={price} onChange={(e) => setPrice(e.target.value)} autoFocus />
+              {priceBad && <span className="error small">Use a number like 12.50</span>}
+            </label>
+            <label className="field">
+              Sold to
+              <input className="input" maxLength={120} placeholder="Optional" value={buyer} onChange={(e) => setBuyer(e.target.value)} />
+            </label>
+          </div>
+          <button className="btn primary" disabled={priceBad || retire.isPending} onClick={() => go({ reason: "Sold", sold_price: parseMoney(price), sold_to: buyer })}>
+            Mark as sold
+          </button>
+          <button className="btn ghost" onClick={() => setSelling(false)}>Back</button>
+        </>
+      ) : (
+        <>
+          <p className="muted small" style={{ margin: 0 }}>It will be hidden from your inventory but kept in history.</p>
+          <div className="stack">
+            {REASONS.map((r) => (
+              <button key={r} className="btn" disabled={retire.isPending} onClick={() => (r === "Sold" ? setSelling(true) : go({ reason: r }))}>
+                {r}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
     </Sheet>
   );
 }

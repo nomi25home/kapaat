@@ -6,6 +6,7 @@ import type { Bin } from "../api/types";
 import { Icon } from "../components/Icon";
 import { BinList, ItemRow, MoveSheet, ZoneSelect } from "../components/pickers";
 import { Empty, Loading, Sheet, TopBar, errorText, fmtDate, useToast, where } from "../components/ui";
+import { ValueLine } from "../components/value";
 import { labelUrl } from "./Labels";
 
 export function BinPage() {
@@ -96,6 +97,7 @@ export function BinPage() {
           </div>
           {bin.photo && <img className="photo" src={`/api/photos/${bin.photo}`} alt={`Photo of ${bin.code}`} />}
           {bin.notes && <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{bin.notes}</p>}
+          {active && <ValueLine where={{ bin_id: bin.id }} />}
           {!active && (
             <p className="muted small" style={{ margin: 0 }}>
               Retired {bin.retired_at && fmtDate(bin.retired_at)}

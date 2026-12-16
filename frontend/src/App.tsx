@@ -17,6 +17,7 @@ import { SettingsPage } from "./routes/Settings";
 
 const MeCtx = createContext<Me | null>(null);
 export const useSession = () => useContext(MeCtx)!;
+export const useCurrency = () => useSession().features.currency || "USD";
 
 function RequireAuth() {
   const { data, error, isLoading } = useMe();

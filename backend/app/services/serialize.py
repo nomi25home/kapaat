@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from ..models import Bin, Checkout, Event, Item, Zone
 from ..schemas import BinOut, BinRef, CheckoutOut, EventOut, ItemOut, Location, TagOut
 
@@ -54,7 +56,32 @@ def item_out(i: Item) -> ItemOut:
         location=location_of_zone(i.bin.zone if i.bin else None),
         tags=[TagOut.model_validate(t) for t in i.tags],
         checkout=checkout_out(i.open_checkout) if i.open_checkout else None,
+        **details(i),
     )
+
+
+def _money(v: Decimal | None) -> float | None:
+    return float(v) if v is not None else None
+
+
+def item_value(i: Item) -> float | None:
+    return float(i.purchase_price * i.qty) if i.purchase_price is not None else None
+
+
+def details(i: Item) -> dict:
+    return {
+        "purchase_price": _money(i.purchase_price),
+        "purchase_date": i.purchase_date,
+        "vendor": i.vendor,
+        "manufacturer": i.manufacturer,
+        "model": i.model,
+        "serial": i.serial,
+        "warranty_expires": i.warranty_expires,
+        "insured": i.insured,
+        "sold_price": _money(i.sold_price),
+        "sold_to": i.sold_to,
+        "value": item_value(i),
+    }
 
 
 def item_snapshot(i: Item) -> dict:
@@ -72,6 +99,7 @@ def item_snapshot(i: Item) -> dict:
         "zone": loc.zone,
         "tags": [t.name for t in i.tags],
         "checked_out": i.open_checkout is not None,
+        **{k: (v.isoformat() if hasattr(v, "isoformat") else v) for k, v in details(i).items()},
     }
 
 

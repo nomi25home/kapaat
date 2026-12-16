@@ -10,6 +10,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and
 
 ### Added
 
+- Items: optional value, warranty and identification details — price each, purchase date, where it was bought, warranty end date, insured, manufacturer, model and serial number. They live in a collapsed **More details** section, so adding an item is as quick as before. Prices use the new `CURRENCY` setting (default `USD`).
+- Value totals (price × quantity) on bin pages, per room on Places, and for the whole inventory on More, plus `GET /api/stats/value`.
+- Warranty badge on items ("Warranty ends in 10 days" / "Warranty expired") and `warranty_before` / `has_value` filters on `GET /api/items`.
+- Retiring an item as **Sold** records the sale price and buyer.
+- **Insurance list (CSV)** export with make, model, serial, price, value and location; the regular CSV export and webhook/Sheets payloads include the new fields.
+- Search matches manufacturer, model, serial number and vendor.
+- AI from photo also fills in the manufacturer and model when they're visible on the item.
+
 - Add Item: a new "AI from photo" mode. Take or choose a photo and a configurable vision API fills in Name, Category, Notes and Tags for you to review before saving. "Manual entry" stays the default, unchanged. Disabled unless `VISION_API_BASE`/`VISION_API_KEY` are configured. Defaults `VISION_MODEL` to `auto`, so a router that supports it can fail over across providers if one is down or rate-limited.
 - Label printing: a new `letter-8163` preset for Avery 8163 (4 × 2 in, 10 per sheet).
 - UI font: Inter Variable, self-hosted (no CDN, precached for offline use), replacing the OS-default `system-ui` stack as the primary typeface so the app renders identically across devices. `system-ui` stays as the fallback.
@@ -19,6 +27,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and
 - `web` (nginx) now self-signs a TLS cert at startup and serves HTTPS only, instead of plain HTTP, closing a gap where traffic between the reverse proxy and this container was unencrypted on the LAN.
 
 ### Fixed
+
+- Add Item: the **Bin** label now sits above its picker like the other fields.
 
 - AI-from-photo detection: a weak or confused model occasionally echoed the prompt's JSON schema back as literal field values (e.g. Name becoming "short item name"). This is now detected and treated as a failed request instead of being written into the form.
 - AI-from-photo detection: a single transient upstream failure (timeout, 5xx) now retries once after a short delay instead of failing immediately — helpful with a multi-provider router where one provider being slow or down shouldn't fail the whole request.

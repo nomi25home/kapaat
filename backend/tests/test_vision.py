@@ -40,7 +40,32 @@ def test_detect_item_parses_json_fields(vision_configured, monkeypatch):
         "category": "Tools",
         "notes": "A red drill",
         "tags": ["drill", "power-tool"],
+        "manufacturer": "",
+        "model": "",
     }
+
+
+def test_detect_item_reads_manufacturer_and_model(vision_configured, monkeypatch):
+    content = (
+        '{"name": "Drill", "category": "Tools", "notes": "", "tags": [], '
+        '"manufacturer": " DeWalt ", "model": "DCD771"}'
+    )
+    monkeypatch.setattr(
+        httpx, "post", lambda url, **kw: _response(url, {"choices": [{"message": {"content": content}}]})
+    )
+    result = vision.detect_item(_jpeg_bytes())
+    assert (result["manufacturer"], result["model"]) == ("DeWalt", "DCD771")
+
+
+def test_detect_item_treats_null_manufacturer_as_empty(vision_configured, monkeypatch):
+    content = (
+        '{"name": "Mug", "category": "Kitchen", "notes": "", "tags": [], "manufacturer": null, "model": null}'
+    )
+    monkeypatch.setattr(
+        httpx, "post", lambda url, **kw: _response(url, {"choices": [{"message": {"content": content}}]})
+    )
+    result = vision.detect_item(_jpeg_bytes())
+    assert (result["manufacturer"], result["model"]) == ("", "")
 
 
 def test_detect_item_raises_on_upstream_error(vision_configured, monkeypatch):

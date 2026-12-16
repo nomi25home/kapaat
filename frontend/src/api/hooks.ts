@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { get, patch, post, qs } from "./client";
-import type { Bin, Features, HistoryEvent, Item, LabelPreset, Me, Room, Tag } from "./types";
+import type { Bin, Features, HistoryEvent, Item, ItemDetailsInput, LabelPreset, Me, Room, Tag, ValueStats } from "./types";
 
 export const keys = {
   me: ["me"] as const,
@@ -66,6 +66,14 @@ export function useTags() {
   return useQuery({ queryKey: keys.tags, queryFn: () => get<Tag[]>("/api/tags") });
 }
 
+export function useValueStats(where: { room_id?: number; zone_id?: number; bin_id?: number } = {}, enabled = true) {
+  return useQuery({
+    queryKey: ["value", where],
+    queryFn: () => get<ValueStats>(`/api/stats/value${qs({ ...where })}`),
+    enabled,
+  });
+}
+
 export function useCategories() {
   return useQuery({ queryKey: ["categories"], queryFn: () => get<string[]>("/api/categories") });
 }
@@ -83,7 +91,7 @@ export function useInvalidate() {
   const qc = useQueryClient();
   return () =>
     Promise.all(
-      ["items", "item", "bins", "bin", "locations", "tags", "history", "categories", "checkouts"].map((k) =>
+      ["items", "item", "bins", "bin", "locations", "tags", "history", "categories", "checkouts", "value"].map((k) =>
         qc.invalidateQueries({ queryKey: [k] }),
       ),
     );
@@ -98,8 +106,12 @@ export const itemActions = {
   move: (item_ids: number[], bin_id: number | null) => post<Item[]>("/api/items/move", { item_ids, bin_id }),
   checkout: (id: number, body: { due_at?: string | null; note?: string }) => post<Item>(`/api/items/${id}/checkout`, body),
   checkin: (id: number) => post<Item>(`/api/items/${id}/checkin`),
-  retire: (id: number, reason: string) => post<Item>(`/api/items/${id}/retire`, { reason }),
+  retire: (id: number, body: { reason: string; sold_price?: string | null; sold_to?: string }) =>
+    post<Item>(`/api/items/${id}/retire`, body),
   restore: (id: number) => post<Item>(`/api/items/${id}/restore`),
-  update: (id: number, body: Partial<Pick<Item, "name" | "category" | "qty" | "notes">> & { tags?: string[] }) =>
+  update: (
+    id: number,
+    body: Partial<Pick<Item, "name" | "category" | "qty" | "notes">> & { tags?: string[] } & Partial<ItemDetailsInput>,
+  ) =>
     patch<Item>(`/api/items/${id}`, body),
 };

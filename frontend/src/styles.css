@@ -120,7 +120,7 @@ h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: v
 .iconbtn { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 9px; border: 0; background: transparent; cursor: pointer; color: var(--text); }
 .iconbtn:hover { background: var(--surface-alt); }
 
-label.field { display: grid; gap: 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
+label.field, div.field { display: grid; gap: 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .input, select.input, textarea.input {
   width: 100%; min-height: 44px; padding: 10px 12px;
   border: 1px solid var(--line); border-radius: 9px; background: var(--surface);
@@ -213,3 +213,14 @@ textarea.input { min-height: 80px; resize: vertical; }
 .preset { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; cursor: pointer; }
 .preset input { margin-top: 3px; accent-color: var(--primary); }
 .preset .shape { flex: none; border: 1.5px dashed var(--muted); border-radius: 3px; }
+
+/* ── Collapsible "More details" ───────────────────────────────────────── */
+details.more { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+details.more > summary { cursor: pointer; padding: 12px 14px; font-weight: 600; list-style-position: inside; }
+details.more[open] > summary { border-bottom: 1px solid var(--line); }
+details.more > .stack { padding: 12px 14px 14px; }
+details.more h3 { margin: 4px 0 0; }
+.badge.soon { background: var(--warning-soft); color: var(--warning); }
+.badge.ok { background: var(--primary-soft); color: var(--text); }
+.value-line { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.value-line b { font-size: 18px; font-variant-numeric: tabular-nums; }

@@ -70,7 +70,12 @@ def me_payload(request: Request, user: User) -> dict:
     return {
         "user": UserOut.model_validate(user).model_dump(mode="json"),
         "csrf": request.session.get("csrf"),
-        "features": {"oidc": s.oidc_enabled, "oidc_name": s.oidc_name, "passkeys": s.passkeys_enabled},
+        "features": {
+            "oidc": s.oidc_enabled,
+            "oidc_name": s.oidc_name,
+            "passkeys": s.passkeys_enabled,
+            "currency": s.currency,
+        },
     }
 
 
@@ -89,7 +94,12 @@ def get_or_create_user(db: Db, email: str) -> User:
 @router.get("/features")
 def features() -> dict:
     s = get_settings()
-    return {"oidc": s.oidc_enabled, "oidc_name": s.oidc_name, "passkeys": s.passkeys_enabled}
+    return {
+        "oidc": s.oidc_enabled,
+        "oidc_name": s.oidc_name,
+        "passkeys": s.passkeys_enabled,
+        "currency": s.currency,
+    }
 
 
 @router.post("/request-code")
