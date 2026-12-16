@@ -55,6 +55,10 @@ export function upload<T>(path: string, file: File): Promise<T> {
   return api<T>(path, { method: "POST", body: form });
 }
 
+export function detectItemPhoto(file: File): Promise<{ name: string; category: string; notes: string; tags: string[] }> {
+  return upload("/api/items/detect-photo", file);
+}
+
 export function qs(params: Record<string, string | number | boolean | null | undefined>): string {
   const u = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) {
