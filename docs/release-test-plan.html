@@ -349,6 +349,8 @@ main { padding-block: 16px; max-width: 860px; }
   </div>
 
   <section class="summary">
+    <h2>v2.4.0 automated results — 16 Dec 2026</h2>
+    <p>Backend 103 tests (Postgres), frontend 16 unit tests and production build, browser checks at 390 px: value & warranty 19/19, photos/documents/custom fields 18/18, reminders 14/14 (including a real webhook receiver). Migrations upgrade, downgrade to 0001 and back.</p>
     <h2>v2.0.0 automated results — 4 Nov 2026</h2>
     <p>Recorded before release. Cases verified automatically start as <b>Pass</b> (change them if your run differs). Cases marked <i>manual</i> need real hardware or accounts.</p>
     <div class="table-wrap"><table class="summary-table">
@@ -933,6 +935,181 @@ const PLAN = [
      "Request a code"
     ],
     "expect": "Code arrives within a minute"
+   }
+  ]
+ },
+ {
+  "id": "VALUE",
+  "title": "v2.4 · Value & warranty",
+  "cases": [
+   {
+    "id": "VALUE-01",
+    "title": "Quick add is unchanged",
+    "steps": [
+     "Add → Item → type a name → Save item"
+    ],
+    "expect": "More details stays collapsed; item saves with no extra input",
+    "auto": "pass",
+    "evidence": "Browser check (PR #34)"
+   },
+   {
+    "id": "VALUE-02",
+    "title": "Record price, warranty and serial",
+    "steps": [
+     "Add → Item → More details → fill price, dates, make, model, serial → Save"
+    ],
+    "expect": "Item shows value (price × qty), Bought, Warranty, Make, Serial; bad prices show an inline error",
+    "auto": "pass",
+    "evidence": "Browser check + backend tests"
+   },
+   {
+    "id": "VALUE-03",
+    "title": "Totals",
+    "steps": [
+     "Open a bin, Places and More"
+    ],
+    "expect": "Value totals appear and match price × qty of active items",
+    "auto": "pass",
+    "evidence": "Browser check + backend tests"
+   },
+   {
+    "id": "VALUE-04",
+    "title": "Sold with a price",
+    "steps": [
+     "Item → Retire → Sold → enter price and buyer"
+    ],
+    "expect": "Retired item shows 'Sold for … to …'",
+    "auto": "pass",
+    "evidence": "Browser check"
+   },
+   {
+    "id": "VALUE-05",
+    "title": "Insurance list",
+    "steps": [
+     "More → Insurance list (CSV) → open in a spreadsheet"
+    ],
+    "expect": "Make, model, serial, price, value and location per item; formulas escaped",
+    "auto": "pass",
+    "evidence": "Backend tests"
+   },
+   {
+    "id": "VALUE-06",
+    "title": "AI from photo reads make and model",
+    "steps": [
+     "Add → AI from photo → photograph a labelled appliance"
+    ],
+    "expect": "Manufacturer and Model are filled in when visible"
+   }
+  ]
+ },
+ {
+  "id": "FILES",
+  "title": "v2.4 · Photos, documents & custom fields",
+  "cases": [
+   {
+    "id": "FILES-01",
+    "title": "Upload photos and a PDF",
+    "steps": [
+     "Item → Photos & documents → Add → choose 2 photos and a PDF"
+    ],
+    "expect": "Thumbnails and the document appear; first photo is the cover",
+    "auto": "pass",
+    "evidence": "Browser check + backend tests"
+   },
+   {
+    "id": "FILES-02",
+    "title": "Cover and delete",
+    "steps": [
+     "Tap a photo → Make cover photo",
+     "Delete a document → confirm"
+    ],
+    "expect": "Cover moves; delete asks first, then removes the file",
+    "auto": "pass",
+    "evidence": "Browser check + backend tests"
+   },
+   {
+    "id": "FILES-03",
+    "title": "Existing photos carried over",
+    "steps": [
+     "Upgrade an install that has item photos"
+    ],
+    "expect": "Each old photo appears under Photos & documents as the cover",
+    "auto": "pass",
+    "evidence": "Migration test"
+   },
+   {
+    "id": "FILES-04",
+    "title": "Custom fields",
+    "steps": [
+     "More → Custom fields → add Voltage (number) and a link",
+     "Fill them on an item"
+    ],
+    "expect": "Values show on the item, are searchable, and export as 'field: Voltage'",
+    "auto": "pass",
+    "evidence": "Browser check + backend tests"
+   },
+   {
+    "id": "FILES-05",
+    "title": "Phone camera upload",
+    "steps": [
+     "On a phone, Item → Add → take a photo"
+    ],
+    "expect": "Photo uploads and shows upright"
+   }
+  ]
+ },
+ {
+  "id": "REMIND",
+  "title": "v2.4 · Reminders",
+  "cases": [
+   {
+    "id": "REMIND-01",
+    "title": "Overdue and warranty chips",
+    "steps": [
+     "Home → Overdue",
+     "Home → Warranty soon"
+    ],
+    "expect": "Only overdue check-outs / warranties ending within the window (or ended this week)",
+    "auto": "pass",
+    "evidence": "Browser check"
+   },
+   {
+    "id": "REMIND-02",
+    "title": "Send reminders now",
+    "steps": [
+     "More → Reminders → Send reminders now"
+    ],
+    "expect": "Borrower and admins get one digest each; a second press sends nothing new",
+    "auto": "pass",
+    "evidence": "Browser check + backend tests"
+   },
+   {
+    "id": "REMIND-03",
+    "title": "Webhook events",
+    "steps": [
+     "With a webhook on, send reminders"
+    ],
+    "expect": "reminder.checkout_overdue / reminder.warranty_expiring arrive once",
+    "auto": "pass",
+    "evidence": "Browser check (local receiver) + backend tests"
+   },
+   {
+    "id": "REMIND-04",
+    "title": "Preferences",
+    "steps": [
+     "More → You → change reminder toggles"
+    ],
+    "expect": "Toggles flip at once and are respected by the next run",
+    "auto": "pass",
+    "evidence": "Browser check + backend tests"
+   },
+   {
+    "id": "REMIND-05",
+    "title": "Real email at the scheduled hour",
+    "steps": [
+     "Set SMTP_*, TZ and Send at; wait for the next day"
+    ],
+    "expect": "One digest arrives around that hour"
    }
   ]
  }

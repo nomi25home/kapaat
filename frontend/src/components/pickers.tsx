@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { itemActions, useBins, useInventoryMutation, useLocations, useTags } from "../api/hooks";
 import type { Bin, Item } from "../api/types";
+import { isOverdue } from "../lib/format";
 import { Icon } from "./Icon";
 import { Empty, PhotoThumb, Sheet, errorText, useToast, where } from "./ui";
 
@@ -182,7 +183,7 @@ export function ItemRow({
           {!showBin && (item.category || item.tags.map((t) => t.name).join(", "))}
         </div>
       </div>
-      {item.checkout && <span className="badge out">Out</span>}
+      {item.checkout && <span className={`badge ${isOverdue(item.checkout.due_at) ? "retired" : "out"}`}>{isOverdue(item.checkout.due_at) ? "Overdue" : "Out"}</span>}
       {item.status === "retired" && <span className="badge retired">Retired</span>}
     </>
   );

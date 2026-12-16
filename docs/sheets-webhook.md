@@ -126,7 +126,9 @@ Each delivery is an HTTP `POST` with a JSON body:
 }
 ```
 
-Events: `item.created`, `item.updated`, `item.moved`, `item.checked_out`, `item.checked_in`, `item.retired`, `item.restored`, `item.photo_updated`, `bin.created`, `bin.updated`, `bin.retired`, `bin.restored`, `room.*`, `zone.*`, `user.*`, `inventory.snapshot`, and `kapaat.ping` for tests.
+Events: `item.created`, `item.updated`, `item.moved`, `item.checked_out`, `item.checked_in`, `item.retired`, `item.restored`, `item.photo_updated`, `item.attachment_added`, `item.attachment_removed`, `bin.created`, `bin.updated`, `bin.retired`, `bin.restored`, `room.*`, `zone.*`, `user.*`, `inventory.snapshot`, `reminder.checkout_overdue`, `reminder.warranty_expiring`, `reminder.warranty_expired`, and `kapaat.ping` for tests.
+
+Reminder events carry the item's row plus `days_left` (warranty) or `due`, `days_late` and `borrower` (overdue). They're sent once per reminder (overdue ones again each week), around the hour set under More → Reminders. The Apps Script above logs them on the **Log** tab; point a separate receiver such as ntfy or Home Assistant at them if you want phone notifications.
 
 Headers:
 

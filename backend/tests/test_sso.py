@@ -10,6 +10,8 @@ def test_optional_methods_disabled_by_default(anon, admin):
         "oidc_name": "Single sign-on",
         "passkeys": False,
         "currency": "USD",
+        "warranty_days": 30,
+        "version": "2.4.0",
     }
     assert anon.get("/api/auth/oidc/login", follow_redirects=False).status_code == 404
     assert anon.post("/api/auth/passkeys/login/options").status_code == 404

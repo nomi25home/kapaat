@@ -35,9 +35,12 @@ Kapaat (ਕਪਾਟ / कपाट — *cupboard*) is how you stop forgetting w
 | **Add items first, sort later** | Items don't need a bin. Put them in one when you get to it, or select many and bulk move them. |
 | **Onboard and offboard** | Create bins and print their label in one step. Retire items and bins without losing history; restore any time. |
 | **Check out / check in** | Track what's lent out or in use, with an optional due date and note. |
+| **What it's worth** | Optional price, purchase date, warranty end, make, model and serial per item; totals per bin, room and home; an insurance list export. |
+| **Photos, manuals and your own fields** | Several photos and PDF documents per item, plus custom fields you define (text, number, date, yes/no, link). |
+| **Reminders** | A daily email (and webhook event) for overdue check-outs and warranties that are about to end. |
 | **Labels that survive the garage** | Exact-size PDFs with a QR code — tape labels, Brother DK rolls, Avery sticker sheets, or plain paper with crop marks. |
 | **Phone app (PWA)** | Install from the browser. Scan a label to open a bin, batch-move items by scanning, or check things back in. Works offline for reads. |
-| **AI from photo** | Point the camera at an item; a configurable vision model fills in Name, Category, Notes and Tags for you to review. |
+| **AI from photo** | Point the camera at an item; a configurable vision model fills in Name, Category, Notes, Tags, and the make and model when they're printed on it, for you to review. |
 | **Simple sign-in** | A 6-digit code by email, plus optional passkeys and SSO (Authentik, Keycloak, Google…). |
 | **Google Sheets mirror** | Optional webhook on every change; a copy-paste Apps Script keeps a spreadsheet in sync. |
 
@@ -78,6 +81,13 @@ Live captures from a running Kapaat instance.
 <p align="center">
   <img src="docs/screenshots/bin-detail.png" width="260" alt="Bin detail page listing its contents">
   <img src="docs/screenshots/bulk-select.png" width="260" alt="Home screen in bulk-select mode with a selection bar">
+</p>
+
+**Value, warranty and documents.** Open **More details** when adding or editing an item to record what it cost, when the warranty ends, and its make, model and serial number. Add more photos and PDFs (manuals, receipts) on the item page; totals show up on bins, rooms and the More page.
+
+<p align="center">
+  <img src="docs/screenshots/item-details.png" width="260" alt="Item page with value, warranty, custom fields, photos and a manual">
+  <img src="docs/screenshots/reminders.png" width="260" alt="Reminder settings on the More page">
 </p>
 
 **Scan.** Open, move-into-bin and check-in modes, driven by the phone's camera reading a bin or item label.
@@ -167,6 +177,8 @@ All settings live in `.env`; [.env.example](.env.example) explains each one.
 | `OIDC_ADMIN_GROUP` | no | Group whose members become admins |
 | `WEBAUTHN_RP_ID` | no | Hostname of `BASE_URL`; turns on passkeys |
 | `VISION_API_BASE`, `VISION_API_KEY`, `VISION_MODEL` | no | OpenAI-compatible vision endpoint; enables "AI from photo" mode on Add Item, which fills in Name/Category/Notes/Tags from a photo |
+| `CURRENCY` | no | ISO currency code for item prices and totals (default `USD`) |
+| `TZ` | no | Time zone for reminder emails (default `UTC`); the send hour is set in the app under More → Reminders |
 | `KAPAAT_PORT` | no | Host port (default 8099) |
 
 ## API
@@ -207,7 +219,7 @@ npm run typecheck && npm test
 - [Design system](DESIGN.md) — how Kapaat looks and behaves
 - [Roadmap](ROADMAP.md) — what's planned
 - [Release test plan](docs/release-test-plan.html) — open in a browser to tick off checks
-- [Migrating from v1](docs/migration-from-v1.md) · [v2.0.0 release notes](docs/release-notes/v2.0.0.md)
+- [Migrating from v1](docs/migration-from-v1.md) · Release notes: [v2.4.0](docs/release-notes/v2.4.0.md) · [v2.0.0](docs/release-notes/v2.0.0.md)
 - [Google Sheets webhook setup](docs/sheets-webhook.md)
 
 ## License

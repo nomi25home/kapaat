@@ -5,7 +5,7 @@ from sqlalchemy import func, select
 
 from ..deps import AdminUser, CurrentUser, Db, hash_token
 from ..models import ApiToken, User
-from ..schemas import TokenCreate, TokenOut, UserCreate, UserOut, UserUpdate
+from ..schemas import MeUpdate, TokenCreate, TokenOut, UserCreate, UserOut, UserUpdate
 from ..services.events import record
 
 router = APIRouter(prefix="/api", tags=["users"])
@@ -49,9 +49,13 @@ def update_user(user_id: int, body: UserUpdate, db: Db, admin: AdminUser) -> Use
 
 
 @router.patch("/me", response_model=UserOut)
-def update_me(body: UserUpdate, db: Db, user: CurrentUser) -> User:
+def update_me(body: MeUpdate, db: Db, user: CurrentUser) -> User:
     if body.name is not None:
         user.name = body.name
+    if body.notify_warranty is not None:
+        user.notify_warranty = body.notify_warranty
+    if body.notify_overdue is not None:
+        user.notify_overdue = body.notify_overdue
     db.commit()
     return user
 

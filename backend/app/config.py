@@ -38,6 +38,8 @@ class Settings(BaseSettings):
     webhook_worker: bool = True
 
     currency: str = Field(default="USD", pattern=r"^[A-Z]{3}$")  # ISO 4217 code used to display values
+    tz: str = "UTC"  # the TZ environment variable; reminders go out at REMINDER hour in this zone
+    reminder_worker: bool = True
 
     vision_api_base: str = ""  # e.g. https://freellmapi.home.mihirfamily.com/v1 ("" disables AI detection)
     vision_api_key: str = ""

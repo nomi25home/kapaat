@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from sqlalchemy import text
 from starlette.middleware.sessions import SessionMiddleware
 
+from . import __version__
 from .config import get_settings
 from .db import get_engine
 from .routers import (
@@ -23,7 +24,7 @@ from .routers import (
     tags,
     users,
 )
-from .services import webhooks
+from .services import reminders, webhooks
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 
@@ -31,10 +32,15 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(messag
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     stop = asyncio.Event()
-    task = asyncio.create_task(webhooks.worker(stop)) if get_settings().webhook_worker else None
+    s = get_settings()
+    tasks = []
+    if s.webhook_worker:
+        tasks.append(asyncio.create_task(webhooks.worker(stop)))
+    if s.reminder_worker:
+        tasks.append(asyncio.create_task(reminders.worker(stop)))
     yield
     stop.set()
-    if task:
+    for task in tasks:
         await task
 
 
@@ -42,7 +48,7 @@ def create_app() -> FastAPI:
     s = get_settings()
     app = FastAPI(
         title="Kapaat",
-        version="2.3.1",
+        version=__version__,
         lifespan=lifespan,
         docs_url="/api/docs",
         openapi_url="/api/openapi.json",

@@ -7,8 +7,8 @@ from sqlalchemy import func, select, update
 
 from ..deps import AdminUser, Db
 from ..models import AppSetting, Bin, Event, Item, utcnow
-from ..schemas import WebhookIn
-from ..services import webhooks
+from ..schemas import ReminderSettingsIn, WebhookIn
+from ..services import reminders, webhooks
 from ..services.events import WEBHOOK_KEY, record, webhook_config
 from ..services.queries import item_query
 from ..services.serialize import bin_snapshot, item_snapshot
@@ -117,3 +117,21 @@ def retry_failed(db: Db, admin: AdminUser) -> dict:
     ).rowcount
     db.commit()
     return {"requeued": n}
+
+
+@router.get("/reminders")
+def get_reminders(db: Db, admin: AdminUser) -> dict:
+    return {**reminders.config(db), "tz": reminders.zone().key}
+
+
+@router.put("/reminders")
+def put_reminders(body: ReminderSettingsIn, db: Db, admin: AdminUser) -> dict:
+    cfg = reminders.save_config(db, body.model_dump(exclude_none=True))
+    db.commit()
+    return {**cfg, "tz": reminders.zone().key}
+
+
+@router.post("/reminders/run")
+def run_reminders_now(db: Db, admin: AdminUser) -> dict:
+    """Send anything due now, whatever the time of day. Already-sent reminders are not repeated."""
+    return reminders.run_reminders(db).as_dict()

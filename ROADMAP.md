@@ -1,6 +1,18 @@
 # Kapaat Roadmap
 
-## Now: v2.0.0 (released 4 November 2026)
+## Next: v2.4.0
+
+Homebox-style asset details, closing the gaps found when comparing Kapaat with Homebox. See the [release notes](docs/release-notes/v2.4.0.md).
+
+- Value, purchase and warranty details per item; totals per bin, room and home; insurance CSV
+- Several photos and PDF documents per item; admin-defined custom fields
+- Daily reminder emails and webhook events for overdue check-outs and ending warranties
+
+Since 2.0: AI from photo (2.1–2.2), Avery 8163 labels and HTTPS between proxy and web (2.3), Inter font (2.3.1).
+
+Still not covered (from the Homebox comparison): nested locations deeper than room › zone › bin, scheduled maintenance, CSV import, direct printing to label makers, translations.
+
+## v2.0.0 (released 4 November 2026)
 
 Kapaat 2 is a rewrite with a deliberately small scope. See the [release notes](docs/release-notes/v2.0.0.md).
 
