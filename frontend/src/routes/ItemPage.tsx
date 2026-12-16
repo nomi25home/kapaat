@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { del, upload } from "../api/client";
-import { itemActions, useCategories, useHistory, useInvalidate, useInventoryMutation, useItem } from "../api/hooks";
+import { itemActions, useCategories, useFields, useHistory, useInventoryMutation, useItem } from "../api/hooks";
 import type { HistoryEvent, Item } from "../api/types";
 import { useCurrency } from "../App";
+import { Attachments } from "../components/attachments";
+import { CustomFieldInputs, draftFromValues, draftToPayload, filledCustom, formatCustom } from "../components/customFields";
 import { DetailsFields, draftFromItem, draftToInput } from "../components/details";
 import { formatMoney, parseMoney, warrantyStatus } from "../lib/format";
 import { Icon } from "../components/Icon";
@@ -19,9 +20,9 @@ export function ItemPage() {
   const history = useHistory(id);
   const [sheet, setSheet] = useState<"edit" | "move" | "checkout" | "retire" | null>(null);
   const toast = useToast();
-  const invalidate = useInvalidate();
   const act = useInventoryMutation((fn: () => Promise<unknown>) => fn());
   const currency = useCurrency();
+  const { data: fields = [] } = useFields();
 
   if (isLoading) return <Loading />;
   if (error || !item)
@@ -39,17 +40,6 @@ export function ItemPage() {
 
   const active = item.status === "active";
   const warranty = warrantyStatus(item.warranty_expires);
-
-  const setPhoto = async (file: File | undefined) => {
-    if (!file) return;
-    try {
-      await upload(`/api/items/${item.id}/photo`, file);
-      await invalidate();
-      toast("Photo saved");
-    } catch (e) {
-      toast(errorText(e), "err");
-    }
-  };
 
   return (
     <>
@@ -144,6 +134,23 @@ export function ItemPage() {
                 <dd className="mono">{item.serial}</dd>
               </>
             )}
+            {fields
+              .filter((f) => item.custom_fields[String(f.id)] !== undefined)
+              .map((f) => {
+                const v = item.custom_fields[String(f.id)];
+                return (
+                  <Fragment key={f.id}>
+                    <dt>{f.name}</dt>
+                    <dd>
+                      {f.type === "link" && typeof v === "string" ? (
+                        <a href={v} target="_blank" rel="noreferrer noopener">{v}</a>
+                      ) : (
+                        formatCustom(f, v)
+                      )}
+                    </dd>
+                  </Fragment>
+                );
+              })}
             {item.checkout && (
               <>
                 <dt>Out with</dt>
@@ -183,18 +190,9 @@ export function ItemPage() {
             <button className="btn" onClick={() => setSheet("move")}>
               <Icon name="move" size={18} /> Move
             </button>
-            <label className="btn" style={{ cursor: "pointer" }}>
-              <Icon name="camera" size={18} /> {item.photo ? "New photo" : "Add photo"}
-              <input type="file" accept="image/*" capture="environment" hidden onChange={(e) => setPhoto(e.target.files?.[0])} />
-            </label>
             <a className="btn" href={labelUrl([], [item.id])} target="_blank" rel="noreferrer">
               <Icon name="label" size={18} /> Label
             </a>
-            {item.photo && (
-              <button className="btn" onClick={() => run(() => del(`/api/items/${item.id}/photo`), "Photo removed")}>
-                Remove photo
-              </button>
-            )}
             <button className="btn danger" disabled={!!item.checkout} title={item.checkout ? "Check it in first" : undefined} onClick={() => setSheet("retire")}>
               <Icon name="trash" size={18} /> Retire
             </button>
@@ -204,6 +202,8 @@ export function ItemPage() {
             <Icon name="restore" size={18} /> Restore item
           </button>
         )}
+
+        <Attachments itemId={item.id} editable={active} />
 
         <h3>History</h3>
         <section className="card pad timeline">
@@ -241,7 +241,11 @@ function describe(e: HistoryEvent): string {
     case "restored":
       return `Restored${by}`;
     case "photo_updated":
-      return `Photo updated${by}`;
+      return `Cover photo changed${by}`;
+    case "attachment_added":
+      return `Added ${p.kind === "document" ? "document" : "photo"} ${p.name ?? ""}${by}`;
+    case "attachment_removed":
+      return `Removed ${p.kind === "document" ? "document" : "photo"} ${p.name ?? ""}${by}`;
     case "v1_history":
       return `Kapaat v1: ${p.action}${p.details ? ` — ${p.details}` : ""}${p.actor ? ` by ${p.actor}` : ""}`;
     default:
@@ -256,11 +260,21 @@ function EditItemSheet({ item, onClose }: { item: Item; onClose: () => void }) {
   const [notes, setNotes] = useState(item.notes);
   const [tags, setTags] = useState(item.tags.map((t) => t.name));
   const [details, setDetails] = useState(() => draftFromItem(item));
+  const [custom, setCustom] = useState(() => draftFromValues(item.custom_fields));
+  const { data: fields = [] } = useFields();
   const { data: categories = [] } = useCategories();
   const toast = useToast();
   const currency = useCurrency();
   const save = useInventoryMutation(() =>
-    itemActions.update(item.id, { name, qty, category, notes, tags, ...draftToInput(details).input }),
+    itemActions.update(item.id, {
+      name,
+      qty,
+      category,
+      notes,
+      tags,
+      ...draftToInput(details).input,
+      custom_fields: draftToPayload(custom, item.custom_fields),
+    }),
   );
   return (
     <Sheet title="Edit item" onClose={onClose}>
@@ -287,7 +301,9 @@ function EditItemSheet({ item, onClose }: { item: Item; onClose: () => void }) {
         Notes
         <textarea className="input" value={notes} onChange={(e) => setNotes(e.target.value)} />
       </label>
-      <DetailsFields value={details} onChange={setDetails} currency={currency} />
+      <DetailsFields value={details} onChange={setDetails} currency={currency} extraFilled={filledCustom(custom)}>
+        <CustomFieldInputs fields={fields} value={custom} onChange={setCustom} />
+      </DetailsFields>
       <button
         className="btn primary"
         disabled={!name.trim() || save.isPending || !!draftToInput(details).error}

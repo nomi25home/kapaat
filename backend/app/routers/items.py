@@ -1,7 +1,7 @@
 from datetime import date
 
 from fastapi import APIRouter, HTTPException
-from sqlalchemy import Select, case, exists, func, or_, select
+from sqlalchemy import Select, case, exists, func, or_, select, text
 from sqlalchemy.exc import IntegrityError
 
 from ..config import get_settings
@@ -19,6 +19,7 @@ from ..schemas import (
     Retire,
     ValueStats,
 )
+from ..services import custom_fields
 from ..services.events import record
 from ..services.queries import active_bin, get_item, item_query, resolve_tags
 from ..services.serialize import checkout_out, event_out, item_out, item_snapshot
@@ -107,6 +108,9 @@ def list_items(
                 Item.model.ilike(like),
                 Item.serial.ilike(like),
                 Item.vendor.ilike(like),
+                text(
+                    "EXISTS (SELECT 1 FROM jsonb_each_text(items.custom_fields) cf WHERE cf.value ILIKE :cf_like)"
+                ).bindparams(cf_like=like),
                 Item.bin_id.in_(select(Bin.id).where(or_(Bin.code.ilike(like), Bin.name.ilike(like)))),
                 Item.id.in_(select(item_tags.c.item_id).join(Tag).where(Tag.name.ilike(like))),
             )
@@ -158,6 +162,7 @@ def create_item(body: ItemIn, db: Db, user: CurrentUser) -> ItemOut:
         tags=resolve_tags(db, body.tags),
     )
     apply_details(item, body.model_dump(include=DETAIL_FIELDS, exclude_unset=True))
+    item.custom_fields = custom_fields.merge(db, {}, body.custom_fields)
     db.add(item)
     db.flush()
     item = get_item(db, item.id)
@@ -177,6 +182,8 @@ def update_item(item_id: int, body: ItemUpdate, db: Db, user: CurrentUser) -> It
         if value is not None:
             setattr(item, field, value.strip() if isinstance(value, str) and field != "notes" else value)
     apply_details(item, {k: v for k, v in sent.items() if k in DETAIL_FIELDS})
+    if body.custom_fields is not None:
+        item.custom_fields = custom_fields.merge(db, item.custom_fields or {}, body.custom_fields)
     if body.tags is not None:
         item.tags = resolve_tags(db, body.tags)
     item.updated_at = utcnow()

@@ -2,8 +2,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { del, get, patch, post, put } from "../api/client";
-import type { ApiToken, User, WebhookStatus } from "../api/types";
+import type { ApiToken, FieldDef, FieldType, User, WebhookStatus } from "../api/types";
 import { passkeysSupported, registerPasskey } from "../api/webauthn";
+import { useFields } from "../api/hooks";
 import { useSession } from "../App";
 import { Icon } from "../components/Icon";
 import { Sheet, TopBar, errorText, fmtDate, useToast } from "../components/ui";
@@ -38,6 +39,7 @@ export function SettingsPage() {
         {features.passkeys && <Passkeys />}
         <Tokens />
         {user.role === "admin" && <Users me={user} />}
+        {user.role === "admin" && <CustomFields />}
         {user.role === "admin" && <Webhook />}
 
         <button className="btn" onClick={() => logout().catch((e) => toast(errorText(e), "err"))}>
@@ -256,6 +258,88 @@ function Webhook() {
           <div className="error">{data.failed.length} event(s) gave up after repeated failures.</div>
           <button className="btn sm" onClick={() => action("/api/settings/webhook/retry", (r) => `Retrying ${r.requeued}`)}>Retry them</button>
         </div>
+      )}
+    </Section>
+  );
+}
+
+const FIELD_TYPES: { value: FieldType; label: string }[] = [
+  { value: "text", label: "Text" },
+  { value: "number", label: "Number" },
+  { value: "date", label: "Date" },
+  { value: "yes_no", label: "Yes / no" },
+  { value: "link", label: "Link" },
+];
+
+function CustomFields() {
+  const toast = useToast();
+  const qc = useQueryClient();
+  const { data: fields = [] } = useFields();
+  const [name, setName] = useState("");
+  const [type, setType] = useState<FieldType>("text");
+  const [renaming, setRenaming] = useState<FieldDef | null>(null);
+  const [newName, setNewName] = useState("");
+  const refresh = () => qc.invalidateQueries({ queryKey: ["fields"] });
+  const run = (p: Promise<unknown>, ok?: string) =>
+    p.then(refresh).then(() => ok && toast(ok), (e) => toast(errorText(e), "err"));
+  const active = fields.filter((f) => !f.archived);
+  const archived = fields.filter((f) => f.archived);
+  const move = (f: FieldDef, dir: -1 | 1) => {
+    const i = active.indexOf(f);
+    const other = active[i + dir];
+    if (!other) return;
+    run(Promise.all([patch(`/api/fields/${f.id}`, { position: other.position }), patch(`/api/fields/${other.id}`, { position: f.position })]));
+  };
+  return (
+    <Section title="Custom fields">
+      <div className="muted small">Extra details everyone can fill in on items, e.g. "Voltage" or "Manual link". They appear under More details.</div>
+      {active.map((f, i) => (
+        <div key={f.id} className="row nowrap">
+          <span className="grow ellipsis">
+            {f.name} <span className="muted small">· {FIELD_TYPES.find((t) => t.value === f.type)?.label}</span>
+          </span>
+          <button className="iconbtn" aria-label={`Move ${f.name} up`} disabled={i === 0} onClick={() => move(f, -1)}>↑</button>
+          <button className="iconbtn" aria-label={`Move ${f.name} down`} disabled={i === active.length - 1} onClick={() => move(f, 1)}>↓</button>
+          <button className="iconbtn" aria-label={`Rename ${f.name}`} onClick={() => { setRenaming(f); setNewName(f.name); }}>
+            <Icon name="edit" size={18} />
+          </button>
+          <button className="btn sm ghost" onClick={() => run(patch(`/api/fields/${f.id}`, { archived: true }), `${f.name} archived`)}>Archive</button>
+        </div>
+      ))}
+      {archived.length > 0 && (
+        <div className="muted small">
+          Archived (values kept, hidden from forms):{" "}
+          {archived.map((f) => (
+            <button key={f.id} className="btn sm ghost" onClick={() => run(patch(`/api/fields/${f.id}`, { archived: false }), `${f.name} restored`)}>
+              {f.name} — restore
+            </button>
+          ))}
+        </div>
+      )}
+      <form
+        className="row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          run(post("/api/fields", { name, type }), "Field added").then(() => setName(""));
+        }}
+      >
+        <input className="input grow" placeholder="New field name" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} required aria-label="New field name" />
+        <select className="input" style={{ width: "auto" }} value={type} onChange={(e) => setType(e.target.value as FieldType)} aria-label="Field type">
+          {FIELD_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+        </select>
+        <button className="btn">Add</button>
+      </form>
+      {renaming && (
+        <Sheet title={`Rename ${renaming.name}`} onClose={() => setRenaming(null)}>
+          <input className="input" value={newName} maxLength={60} onChange={(e) => setNewName(e.target.value)} aria-label="Field name" autoFocus />
+          <button
+            className="btn primary"
+            disabled={!newName.trim()}
+            onClick={() => run(patch(`/api/fields/${renaming.id}`, { name: newName }), "Renamed").then(() => setRenaming(null))}
+          >
+            Save
+          </button>
+        </Sheet>
       )}
     </Section>
   );

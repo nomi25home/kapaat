@@ -105,6 +105,30 @@ export interface Item {
   sold_price: number | null;
   sold_to: string;
   value: number | null;
+  custom_fields: Record<string, CustomValue>;
+}
+
+export type CustomValue = string | number | boolean;
+export type FieldType = "text" | "number" | "date" | "yes_no" | "link";
+
+export interface FieldDef {
+  id: number;
+  name: string;
+  type: FieldType;
+  position: number;
+  archived: boolean;
+}
+
+export interface Attachment {
+  id: number;
+  item_id: number;
+  kind: "photo" | "document";
+  original_name: string;
+  mime: string;
+  size: number;
+  created_at: string;
+  is_cover: boolean;
+  url: string;
 }
 
 /** Optional value/warranty fields as sent to the API; prices are strings to avoid float rounding. */
