@@ -35,3 +35,13 @@ export function warrantyStatus(isoDate: string | null, today: Date = new Date(),
   if (days <= soonDays) return { label: `Warranty ends in ${days} day${days === 1 ? "" : "s"}`, tone: "soon" };
   return { label: "Under warranty", tone: "ok" };
 }
+
+/** Local calendar date `days` from today as YYYY-MM-DD. */
+export function isoDaysFromNow(days: number, today: Date = new Date()): string {
+  const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + days);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+export function isOverdue(dueAt: string | null | undefined, now: Date = new Date()): boolean {
+  return !!dueAt && new Date(dueAt).getTime() < now.getTime();
+}

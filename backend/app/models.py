@@ -46,6 +46,13 @@ class User(Base):
     active: Mapped[bool] = mapped_column(default=True)
     created_at: Mapped[datetime] = mapped_column(Timestamp, default=utcnow)
     last_login_at: Mapped[datetime | None] = mapped_column(Timestamp)
+    # Reminder emails. notify_warranty None means "default for the role" (on for admins, off for members).
+    notify_warranty: Mapped[bool | None] = mapped_column(Boolean)
+    notify_overdue: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
+
+    @property
+    def wants_warranty(self) -> bool:
+        return self.notify_warranty if self.notify_warranty is not None else self.role == "admin"
 
 
 class LoginCode(Base):
@@ -227,6 +234,17 @@ class Event(Base):
     attempts: Mapped[int] = mapped_column(default=0)
     next_attempt_at: Mapped[datetime | None] = mapped_column(Timestamp)
     last_error: Mapped[str] = mapped_column(String(300), default="")
+
+
+class ReminderSent(Base):
+    """One row per reminder delivered to one recipient, so reruns never repeat a reminder."""
+
+    __tablename__ = "reminders_sent"
+    __table_args__ = (UniqueConstraint("key", "recipient"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    key: Mapped[str] = mapped_column(String(80))  # e.g. "warranty_soon:12:2027-01-31"
+    recipient: Mapped[str] = mapped_column(String(40))  # "user:<id>" or "webhook"
+    sent_at: Mapped[datetime] = mapped_column(Timestamp, default=utcnow, index=True)
 
 
 class AppSetting(Base):

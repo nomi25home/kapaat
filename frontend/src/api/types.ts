@@ -8,6 +8,8 @@ export interface User {
   active: boolean;
   created_at: string;
   last_login_at: string | null;
+  wants_warranty: boolean;
+  notify_overdue: boolean;
 }
 
 export interface Features {
@@ -15,6 +17,8 @@ export interface Features {
   oidc_name: string;
   passkeys: boolean;
   currency: string;
+  warranty_days: number;
+  version: string;
 }
 
 export interface Me {
@@ -189,4 +193,13 @@ export interface WebhookStatus {
   pending: number;
   last_error: string;
   failed: { id: number; event: string; at: string; error: string }[];
+}
+
+export interface ReminderSettings {
+  enabled: boolean;
+  warranty_days: number;
+  hour: number;
+  tz: string;
+  last_run?: string;
+  last_result?: { emails: number; webhook_events: number; warranty: number; overdue: number; skipped: boolean };
 }

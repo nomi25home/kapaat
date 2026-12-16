@@ -1,8 +1,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { del, get, patch, post, put } from "../api/client";
-import type { ApiToken, FieldDef, FieldType, User, WebhookStatus } from "../api/types";
+import type { ApiToken, FieldDef, FieldType, ReminderSettings, User, WebhookStatus } from "../api/types";
 import { passkeysSupported, registerPasskey } from "../api/webauthn";
 import { useFields } from "../api/hooks";
 import { useSession } from "../App";
@@ -40,12 +40,13 @@ export function SettingsPage() {
         <Tokens />
         {user.role === "admin" && <Users me={user} />}
         {user.role === "admin" && <CustomFields />}
+        {user.role === "admin" && <Reminders />}
         {user.role === "admin" && <Webhook />}
 
         <button className="btn" onClick={() => logout().catch((e) => toast(errorText(e), "err"))}>
           <Icon name="logout" size={18} /> Sign out
         </button>
-        <p className="muted small" style={{ textAlign: "center", margin: 0 }}>Kapaat 2.0 · <a href="/api/docs">API docs</a></p>
+        <p className="muted small" style={{ textAlign: "center", margin: 0 }}>Kapaat {features.version || "2"} · <a href="/api/docs">API docs</a></p>
       </main>
     </>
   );
@@ -85,6 +86,110 @@ function Profile({ user }: { user: User }) {
           Save
         </button>
       </div>
+      <div className="stack" style={{ gap: 6 }}>
+        <div className="muted small">Reminder emails</div>
+        <Toggle
+          label="Things I've checked out that are overdue"
+          checked={user.notify_overdue}
+          onChange={(v) => savePref({ notify_overdue: v })}
+        />
+        <Toggle
+          label="Warranties ending soon or just ended"
+          checked={user.wants_warranty}
+          onChange={(v) => savePref({ notify_warranty: v })}
+        />
+        {user.role === "admin" && <div className="muted small">As an admin, overdue reminders also cover everyone's check-outs.</div>}
+      </div>
+    </Section>
+  );
+
+  function savePref(body: { notify_overdue?: boolean; notify_warranty?: boolean }) {
+    patch("/api/me", body)
+      .then(() => qc.invalidateQueries({ queryKey: ["me"] }))
+      .then(() => toast("Saved"))
+      .catch((e) => toast(errorText(e), "err"));
+  }
+}
+
+function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+  // Flip immediately; the saved value from the server takes over once it arrives.
+  const [on, setOn] = useState(checked);
+  useEffect(() => setOn(checked), [checked]);
+  return (
+    <label className="row nowrap" style={{ minHeight: 40, cursor: "pointer" }}>
+      <input type="checkbox" checked={on} onChange={(e) => { setOn(e.target.checked); onChange(e.target.checked); }} style={{ width: 20, height: 20, accentColor: "var(--primary)" }} />
+      <span>{label}</span>
+    </label>
+  );
+}
+
+function Reminders() {
+  const toast = useToast();
+  const qc = useQueryClient();
+  const { data, refetch } = useQuery({ queryKey: ["reminders"], queryFn: () => get<ReminderSettings>("/api/settings/reminders") });
+  const [days, setDays] = useState<string | null>(null);
+  const [running, setRunning] = useState(false);
+  if (!data) return null;
+  const save = (body: Partial<Pick<ReminderSettings, "enabled" | "warranty_days" | "hour">>) =>
+    put<ReminderSettings>("/api/settings/reminders", body)
+      .then(() => refetch())
+      .then(() => qc.invalidateQueries({ queryKey: ["me"] }))
+      .then(() => toast("Saved"))
+      .catch((e) => toast(errorText(e), "err"));
+  const runNow = async () => {
+    setRunning(true);
+    try {
+      const r = await post<NonNullable<ReminderSettings["last_result"]>>("/api/settings/reminders/run");
+      await refetch();
+      toast(r.skipped ? "Another run is in progress" : r.emails || r.webhook_events ? `Sent ${r.emails} email${r.emails === 1 ? "" : "s"}` : "Nothing new to send");
+    } catch (e) {
+      toast(errorText(e), "err");
+    } finally {
+      setRunning(false);
+    }
+  };
+  const last = data.last_result;
+  return (
+    <Section title="Reminders">
+      <div className="muted small">
+        Kapaat emails a daily digest of overdue check-outs and warranties that are ending, and sends the same reminders to the webhook. Each reminder goes out once (overdue ones again each week).
+      </div>
+      <Toggle label="Send reminders" checked={data.enabled} onChange={(v) => save({ enabled: v })} />
+      <div className="grid2">
+        <label className="field">
+          Warn about warranties (days before)
+          <input
+            className="input"
+            type="number"
+            min={1}
+            max={365}
+            value={days ?? String(data.warranty_days)}
+            onChange={(e) => setDays(e.target.value)}
+            onBlur={() => {
+              const n = Number(days);
+              if (days !== null && n >= 1 && n <= 365 && n !== data.warranty_days) save({ warranty_days: n });
+              setDays(null);
+            }}
+          />
+        </label>
+        <label className="field">
+          Send at
+          <select className="input" value={data.hour} onChange={(e) => save({ hour: Number(e.target.value) })}>
+            {Array.from({ length: 24 }, (_, h) => (
+              <option key={h} value={h}>{`${String(h).padStart(2, "0")}:00`}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <div className="muted small">
+        Time zone {data.tz} (set with <code>TZ</code>).{" "}
+        {data.last_run
+          ? `Last run ${fmtDate(data.last_run)}${last ? `: ${last.emails} email${last.emails === 1 ? "" : "s"}, ${last.overdue} overdue, ${last.warranty} warranty` : ""}.`
+          : "Hasn't run yet."}
+      </div>
+      <button className="btn sm" disabled={running} onClick={runNow}>
+        {running ? "Sending…" : "Send reminders now"}
+      </button>
     </Section>
   );
 }

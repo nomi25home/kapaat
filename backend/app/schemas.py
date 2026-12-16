@@ -20,6 +20,20 @@ class UserOut(Orm):
     active: bool
     created_at: datetime
     last_login_at: datetime | None
+    wants_warranty: bool
+    notify_overdue: bool
+
+
+class MeUpdate(BaseModel):
+    name: str | None = Field(default=None, max_length=120)
+    notify_warranty: bool | None = None
+    notify_overdue: bool | None = None
+
+
+class ReminderSettingsIn(BaseModel):
+    enabled: bool | None = None
+    warranty_days: int | None = Field(default=None, ge=1, le=365)
+    hour: int | None = Field(default=None, ge=0, le=23)
 
 
 class UserCreate(BaseModel):

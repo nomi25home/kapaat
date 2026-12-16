@@ -96,6 +96,8 @@ def test_search_and_filters(admin):
     assert names(q="makita") == ["Drill"]
     assert names(q="cs-1") == ["Saw"]
     assert names(warranty_before=(date.today() + timedelta(days=30)).isoformat()) == ["Drill"]
+    assert names(warranty_after=date.today().isoformat()) == ["Drill", "Saw"]
+    assert names(warranty_after=(date.today() + timedelta(days=30)).isoformat()) == ["Saw"]
     assert names(has_value=True) == ["Drill"]
     assert names(has_value=False) == ["Saw"]
 

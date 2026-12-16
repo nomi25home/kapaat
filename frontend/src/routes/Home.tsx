@@ -4,8 +4,10 @@ import { useBins, useItems, useLocations, type ItemFilters } from "../api/hooks"
 import { Icon } from "../components/Icon";
 import { BinRow, ItemRow, MoveSheet } from "../components/pickers";
 import { Empty, Loading } from "../components/ui";
+import { useSession } from "../App";
+import { isoDaysFromNow } from "../lib/format";
 
-type Filter = "all" | "unassigned" | "out" | "retired";
+type Filter = "all" | "unassigned" | "out" | "overdue" | "warranty" | "retired";
 
 export function HomePage() {
   const [params, setParams] = useSearchParams();
@@ -13,6 +15,7 @@ export function HomePage() {
   const filter = (params.get("f") as Filter) || "all";
   const roomId = params.get("room") ? Number(params.get("room")) : undefined;
   const [q, setQ] = useState(params.get("q") ?? "");
+  const warrantyDays = useSession().features.warranty_days || 30;
   const query = useDeferredValue(q.trim());
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<number>>(new Set());
@@ -31,6 +34,9 @@ export function HomePage() {
     room_id: roomId,
     unassigned: filter === "unassigned" || undefined,
     checked_out: filter === "out" || undefined,
+    overdue: filter === "overdue" || undefined,
+    warranty_before: filter === "warranty" ? isoDaysFromNow(warrantyDays) : undefined,
+    warranty_after: filter === "warranty" ? isoDaysFromNow(-7) : undefined,
     status: filter === "retired" ? "retired" : undefined,
   };
   const items = useItems(itemFilters, view === "items");
@@ -96,6 +102,8 @@ export function HomePage() {
           {chip("all", "All")}
           {chip("unassigned", view === "items" ? "Not in a bin" : "No location")}
           {view === "items" && chip("out", "Checked out")}
+          {view === "items" && chip("overdue", "Overdue")}
+          {view === "items" && chip("warranty", "Warranty soon")}
           {chip("retired", "Retired")}
           {rooms.length > 0 && (
             <select

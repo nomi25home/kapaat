@@ -28,6 +28,9 @@ export interface ItemFilters {
   tag?: string;
   checked_out?: boolean;
   unassigned?: boolean;
+  warranty_before?: string;
+  warranty_after?: string;
+  overdue?: boolean;
 }
 
 export function useItems(f: ItemFilters, enabled = true) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { daysUntil, formatMoney, parseMoney, warrantyStatus } from "./format";
+import { daysUntil, formatMoney, isOverdue, isoDaysFromNow, parseMoney, warrantyStatus } from "./format";
 
 describe("formatMoney", () => {
   it("formats with the instance currency", () => {
@@ -39,5 +39,18 @@ describe("warrantyStatus", () => {
     expect(warrantyStatus("2026-02-09", today)?.tone).toBe("soon");
     expect(warrantyStatus("2026-03-01", today)?.tone).toBe("ok");
     expect(warrantyStatus(null, today)).toBeNull();
+  });
+});
+
+describe("date helpers", () => {
+  it("adds days across month ends", () => {
+    expect(isoDaysFromNow(1, new Date(2026, 0, 31))).toBe("2026-02-01");
+    expect(isoDaysFromNow(-7, new Date(2026, 0, 3))).toBe("2025-12-27");
+  });
+  it("knows when a due date has passed", () => {
+    const now = new Date("2026-06-01T12:00:00Z");
+    expect(isOverdue("2026-06-01T11:59:00Z", now)).toBe(true);
+    expect(isOverdue("2026-06-01T12:01:00Z", now)).toBe(false);
+    expect(isOverdue(null, now)).toBe(false);
   });
 });

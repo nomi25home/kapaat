@@ -6,7 +6,7 @@ import { useCurrency } from "../App";
 import { Attachments } from "../components/attachments";
 import { CustomFieldInputs, draftFromValues, draftToPayload, filledCustom, formatCustom } from "../components/customFields";
 import { DetailsFields, draftFromItem, draftToInput } from "../components/details";
-import { formatMoney, parseMoney, warrantyStatus } from "../lib/format";
+import { formatMoney, isOverdue, parseMoney, warrantyStatus } from "../lib/format";
 import { Icon } from "../components/Icon";
 import { MoveSheet, TagInput } from "../components/pickers";
 import { Empty, Loading, Sheet, TopBar, errorText, fmtDate, useToast, where } from "../components/ui";
@@ -157,6 +157,7 @@ export function ItemPage() {
                 <dd>
                   {item.checkout.user ?? "someone"} since {fmtDate(item.checkout.out_at)}
                   {item.checkout.due_at && `, due ${fmtDate(item.checkout.due_at)}`}
+                  {isOverdue(item.checkout.due_at) && <span className="badge retired" style={{ marginLeft: 6 }}>Overdue</span>}
                   {item.checkout.note && <div className="muted small">{item.checkout.note}</div>}
                 </dd>
               </>

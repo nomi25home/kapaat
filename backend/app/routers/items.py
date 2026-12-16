@@ -90,7 +90,9 @@ def list_items(
     checked_out: bool | None = None,
     unassigned: bool = False,
     warranty_before: date | None = None,
+    warranty_after: date | None = None,
     has_value: bool | None = None,
+    overdue: bool = False,
     limit: int = 500,
     offset: int = 0,
 ) -> list[ItemOut]:
@@ -118,10 +120,16 @@ def list_items(
     stmt = in_location(stmt, room_id, zone_id, bin_id)
     if warranty_before is not None:
         stmt = stmt.where(Item.warranty_expires.is_not(None), Item.warranty_expires <= warranty_before)
+    if warranty_after is not None:
+        stmt = stmt.where(Item.warranty_expires.is_not(None), Item.warranty_expires >= warranty_after)
     if has_value is not None:
         stmt = stmt.where(Item.purchase_price.is_not(None) if has_value else Item.purchase_price.is_(None))
     if unassigned:
         stmt = stmt.where(Item.bin_id.is_(None))
+    if overdue:
+        stmt = stmt.where(
+            exists().where(Checkout.item_id == Item.id, Checkout.in_at.is_(None), Checkout.due_at < utcnow())
+        )
     if tag:
         stmt = stmt.where(Item.id.in_(select(item_tags.c.item_id).join(Tag).where(Tag.name == tag.lower())))
     if checked_out is not None:

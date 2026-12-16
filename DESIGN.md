@@ -64,6 +64,10 @@ Inter Variable (`frontend/public/fonts/InterVariable.woff2`, OFL-licensed) is se
 | **Toast** | One line, bottom-centre above the nav; errors use `--danger` and stay longer. |
 | **Badges** | "Out" (warning), "Retired" (danger). |
 | **Scanner** | Square video with a framing box; manual code entry below. |
+| **More details** | A native `<details>` block on Add and Edit that holds optional fields (value, warranty, identification, custom fields). Collapsed by default; opens on its own when the item already has details; the summary says how many are filled. |
+| **Value line** | "Value $1,234 · 12 of 15 items priced" on bins, More and (compact) per room on Places. Renders nothing when nothing is priced, so people who don't track value never see it. |
+| **Photos & documents** | A square-thumbnail grid (cover photo badged) and a document list with size and a delete button. Tapping a photo opens a sheet to view, set as cover or delete; deleting always confirms in a sheet. |
+| **Toggles** | A 20 px checkbox and a plain-language label ("Things I've checked out that are overdue"), updating immediately and saving in the background. |
 
 Icons are inline 24 px stroke SVGs (`frontend/src/components/Icon.tsx`), `currentColor`, 1.9 px stroke.
 

@@ -7,6 +7,7 @@ os.environ.setdefault("DATABASE_URL", "postgresql+psycopg://kapaat:kapaat@localh
 os.environ.setdefault("SECRET_KEY", "test-secret-key-0123456789abcdef0123456789")
 os.environ.setdefault("PHOTOS_DIR", tempfile.mkdtemp(prefix="kapaat-photos-"))
 os.environ.setdefault("WEBHOOK_WORKER", "false")
+os.environ.setdefault("REMINDER_WORKER", "false")
 os.environ.setdefault("BASE_URL", "http://kapaat.test")
 
 from alembic.config import Config  # noqa: E402

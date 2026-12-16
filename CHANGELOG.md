@@ -6,36 +6,93 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and
 
 ---
 
-## [Unreleased]
+## [2.4.0] — Unreleased
+
+Homebox-style asset details: what things are worth, what's under warranty, the paperwork that goes with them, and reminders. Release notes: [docs/release-notes/v2.4.0.md](docs/release-notes/v2.4.0.md).
 
 ### Added
 
 - Items: optional value, warranty and identification details — price each, purchase date, where it was bought, warranty end date, insured, manufacturer, model and serial number. They live in a collapsed **More details** section, so adding an item is as quick as before. Prices use the new `CURRENCY` setting (default `USD`).
 - Value totals (price × quantity) on bin pages, per room on Places, and for the whole inventory on More, plus `GET /api/stats/value`.
-- Warranty badge on items ("Warranty ends in 10 days" / "Warranty expired") and `warranty_before` / `has_value` filters on `GET /api/items`.
+- Warranty badge on items ("Warranty ends in 10 days" / "Warranty expired") and `warranty_before` / `warranty_after` / `has_value` filters on `GET /api/items`.
 - Retiring an item as **Sold** records the sale price and buyer.
 - **Insurance list (CSV)** export with make, model, serial, price, value and location; the regular CSV export and webhook/Sheets payloads include the new fields.
-- Search matches manufacturer, model, serial number and vendor.
+- Search matches manufacturer, model, serial number, vendor and custom field values.
 - AI from photo also fills in the manufacturer and model when they're visible on the item.
 - Items: **Photos & documents**. Add several photos and PDFs (manual, receipt, warranty card) to an item, pick which photo is the cover, and delete with a confirmation. Existing item photos are carried over automatically. Photos are still re-encoded with location data stripped; PDFs are checked by content and always download rather than open inside the app.
 - **Custom fields**: admins define extra item fields under More (text, number, date, yes/no or link), reorder, rename or archive them. They appear under More details, are searchable, and are exported to CSV and the webhook by name.
-
-- Add Item: a new "AI from photo" mode. Take or choose a photo and a configurable vision API fills in Name, Category, Notes and Tags for you to review before saving. "Manual entry" stays the default, unchanged. Disabled unless `VISION_API_BASE`/`VISION_API_KEY` are configured. Defaults `VISION_MODEL` to `auto`, so a router that supports it can fail over across providers if one is down or rate-limited.
-- Label printing: a new `letter-8163` preset for Avery 8163 (4 × 2 in, 10 per sheet).
-- UI font: Inter Variable, self-hosted (no CDN, precached for offline use), replacing the OS-default `system-ui` stack as the primary typeface so the app renders identically across devices. `system-ui` stays as the fallback.
-
-### Security
-
-- `web` (nginx) now self-signs a TLS cert at startup and serves HTTPS only, instead of plain HTTP, closing a gap where traffic between the reverse proxy and this container was unencrypted on the LAN.
+- **Reminders**: a daily email digest of overdue check-outs and warranties that end within 30 days (configurable) or just ended. Borrowers get their own overdue items; admins get everyone's. Each reminder is sent once (overdue ones again each week), at 08:00 in the instance's `TZ` by default. The same reminders go to the webhook as `reminder.checkout_overdue`, `reminder.warranty_expiring` and `reminder.warranty_expired`. Admins can change the window and time, turn reminders off, or **Send reminders now** under More; everyone can choose which reminders they get under More → You.
+- Home: **Overdue** and **Warranty soon** filters; overdue check-outs are badged in lists and on the item page. `overdue` filter on `GET /api/items`.
 
 ### Fixed
 
 - Add Item: the **Bin** label now sits above its picker like the other fields.
 
-- AI-from-photo detection: a weak or confused model occasionally echoed the prompt's JSON schema back as literal field values (e.g. Name becoming "short item name"). This is now detected and treated as a failed request instead of being written into the form.
+---
+
+## [2.3.1] — 2026-11-26
+
+### Changed
+
+- UI font: Inter Variable, self-hosted (no CDN, precached for offline use), replacing the OS-default `system-ui` stack as the primary typeface so the app renders identically across devices. `system-ui` stays as the fallback.
+
+---
+
+## [2.3.0] — 2026-11-24
+
+### Added
+
+- Label printing: a new `letter-8163` preset for Avery 8163 (4 × 2 in, 10 per sheet).
+
+### Security
+
+- `web` (nginx) now self-signs a TLS cert at startup and serves HTTPS only, instead of plain HTTP, closing a gap where traffic between the reverse proxy and this container was unencrypted on the LAN.
+
+---
+
+## [2.2.3] — 2026-11-16
+
+### Fixed
+
 - AI-from-photo detection: a single transient upstream failure (timeout, 5xx) now retries once after a short delay instead of failing immediately — helpful with a multi-provider router where one provider being slow or down shouldn't fail the whole request.
-- Light theme: primary cyan darkened to `#08748f` and the "Checked out" badge to `#855600`, so button text, links and badges meet WCAG AA contrast (4.5:1). Dark theme unchanged.
+
+## [2.2.2] — 2026-11-16
+
+### Fixed
+
+- AI-from-photo detection: a weak or confused model occasionally echoed the prompt's JSON schema back as literal field values (e.g. Name becoming "short item name"). This is now detected and treated as a failed request instead of being written into the form.
+
+## [2.2.1] — 2026-11-16
+
+### Changed
+
+- `VISION_MODEL` defaults to `auto`, so a router that supports it can fail over across providers if one is down or rate-limited.
+
+## [2.2.0] — 2026-11-16
+
+### Added
+
+- Add Item: a new "AI from photo" mode. Take or choose a photo and a configurable vision API fills in Name, Category, Notes and Tags for you to review before saving. "Manual entry" stays the default, unchanged.
+
+## [2.1.0] — 2026-11-16
+
+### Added
+
+- Item descriptions can be generated from a photo via a vision API. Disabled unless `VISION_API_BASE`/`VISION_API_KEY` are configured.
+
+---
+
+## [2.0.2] — 2026-11-11
+
+### Fixed
+
 - Sign-in rate-limit errors (`429 Too many codes requested` / `Too many attempts`) now include how many seconds until retry, instead of a bare "try again later."
+
+## [2.0.1] — 2026-11-04
+
+### Fixed
+
+- Light theme: primary cyan darkened to `#08748f` and the "Checked out" badge to `#855600`, so button text, links and badges meet WCAG AA contrast (4.5:1). Dark theme unchanged.
 
 ---
 

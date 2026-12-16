@@ -26,3 +26,21 @@ def send_login_code(email: str, code: str) -> None:
         if s.smtp_user:
             smtp.login(s.smtp_user, s.smtp_password)
         smtp.send_message(msg)
+
+
+def send_digest(email: str, subject: str, body: str) -> None:
+    s = get_settings()
+    if s.mail_backend != "smtp":
+        log.warning("Reminder email for %s: %s\n%s", email, subject, body)
+        return
+    msg = EmailMessage()
+    msg["Subject"] = subject
+    msg["From"] = s.smtp_from
+    msg["To"] = email
+    msg.set_content(body)
+    with smtplib.SMTP(s.smtp_host, s.smtp_port, timeout=15) as smtp:
+        if s.smtp_starttls:
+            smtp.starttls()
+        if s.smtp_user:
+            smtp.login(s.smtp_user, s.smtp_password)
+        smtp.send_message(msg)

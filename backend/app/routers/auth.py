@@ -8,11 +8,12 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import func, select
 
+from .. import __version__
 from ..config import get_settings
 from ..deps import CurrentUser, Db, keyed_hash, new_csrf
 from ..models import LoginCode, User, utcnow
 from ..schemas import UserOut
-from ..services import mail
+from ..services import mail, reminders
 from ..services.events import record
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -62,20 +63,26 @@ def start_session(request: Request, db: Db, user: User) -> dict:
     request.session.update({"uid": user.id, "iat": int(time.time()), "csrf": new_csrf()})
     user.last_login_at = utcnow()
     db.commit()
-    return me_payload(request, user)
+    return me_payload(request, user, db)
 
 
-def me_payload(request: Request, user: User) -> dict:
+def features_payload(db: Db) -> dict:
     s = get_settings()
+    return {
+        "oidc": s.oidc_enabled,
+        "oidc_name": s.oidc_name,
+        "passkeys": s.passkeys_enabled,
+        "currency": s.currency,
+        "warranty_days": int(reminders.config(db)["warranty_days"]),
+        "version": __version__,
+    }
+
+
+def me_payload(request: Request, user: User, db: Db) -> dict:
     return {
         "user": UserOut.model_validate(user).model_dump(mode="json"),
         "csrf": request.session.get("csrf"),
-        "features": {
-            "oidc": s.oidc_enabled,
-            "oidc_name": s.oidc_name,
-            "passkeys": s.passkeys_enabled,
-            "currency": s.currency,
-        },
+        "features": features_payload(db),
     }
 
 
@@ -92,14 +99,8 @@ def get_or_create_user(db: Db, email: str) -> User:
 
 
 @router.get("/features")
-def features() -> dict:
-    s = get_settings()
-    return {
-        "oidc": s.oidc_enabled,
-        "oidc_name": s.oidc_name,
-        "passkeys": s.passkeys_enabled,
-        "currency": s.currency,
-    }
+def features(db: Db) -> dict:
+    return features_payload(db)
 
 
 @router.post("/request-code")
@@ -153,8 +154,8 @@ def verify(body: CodeVerify, request: Request, db: Db) -> dict:
 
 
 @router.get("/me")
-def me(request: Request, user: CurrentUser) -> dict:
-    return me_payload(request, user)
+def me(request: Request, user: CurrentUser, db: Db) -> dict:
+    return me_payload(request, user, db)
 
 
 @router.post("/logout")
