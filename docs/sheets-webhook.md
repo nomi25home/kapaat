@@ -16,7 +16,8 @@ The sheet is a **read-only mirror**. Edits made in the sheet are not sent back t
 // Kapaat → Google Sheets mirror. Paste into Extensions → Apps Script.
 const KEY = "change-me-to-a-long-random-string";
 
-const ITEM_COLS = ["id", "name", "qty", "category", "bin", "room", "zone", "tags", "checked_out", "status", "notes"];
+const ITEM_COLS = ["id", "name", "qty", "category", "bin", "room", "zone", "tags", "checked_out", "status", "notes",
+  "manufacturer", "model", "serial", "purchase_price", "value", "warranty_expires", "insured"];
 const BIN_COLS = ["id", "code", "name", "room", "zone", "status", "color"];
 const LOG_COLS = ["at", "event", "user", "what"];
 
@@ -93,6 +94,8 @@ function replaceAll(sh, cols, rows) {
 3. Click **Save URL**, then **Send test**. You should see "Test delivered" and a row in the sheet's **Log** tab.
 4. Click **Turn on**, then **Send full snapshot** to fill the **Items** and **Bins** tabs with everything you already have.
 
+If you set the script up before Kapaat 2.4, paste the new `ITEM_COLS` line (it adds make, model, serial, price, value, warranty and insured), save, then **Send full snapshot** to fill the new columns.
+
 From then on every change appears in the sheet within a few seconds. Room and zone renames don't rewrite existing rows; press **Send full snapshot** again whenever you want a clean copy.
 
 ## How delivery works
@@ -115,7 +118,11 @@ Each delivery is an HTTP `POST` with a JSON body:
   "at": "2026-11-04T12:00:00+00:00",
   "user": "Priya",
   "data": { "id": 7, "name": "Tent", "qty": 2, "bin": "B-0003", "room": "Garage", "zone": "North wall",
-            "tags": ["camping"], "checked_out": false, "status": "active", "from": "B-0001", "to": "B-0003" }
+            "tags": ["camping"], "checked_out": false, "status": "active",
+            "manufacturer": "Coleman", "model": "Sundome 4", "serial": "", "vendor": "REI",
+            "purchase_date": "2024-06-01", "purchase_price": 89.99, "value": 179.98,
+            "warranty_expires": null, "insured": false, "sold_price": null, "sold_to": "",
+            "from": "B-0001", "to": "B-0003" }
 }
 ```
 

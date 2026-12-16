@@ -1,8 +1,10 @@
-from datetime import datetime
+from datetime import date, datetime
+from decimal import Decimal
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
+Money = Field(default=None, ge=0, le=Decimal("9999999999.99"), max_digits=12, decimal_places=2)
 HexColor = Field(default="#4cd7f6", pattern=r"^#[0-9a-fA-F]{6}$")
 
 
@@ -142,7 +144,20 @@ class CheckoutOut(BaseModel):
     note: str
 
 
-class ItemIn(BaseModel):
+class ItemDetails(BaseModel):
+    """Optional value, warranty and identification fields shared by create and update."""
+
+    purchase_price: Decimal | None = Money
+    purchase_date: date | None = None
+    vendor: str | None = Field(default=None, max_length=120)
+    manufacturer: str | None = Field(default=None, max_length=120)
+    model: str | None = Field(default=None, max_length=120)
+    serial: str | None = Field(default=None, max_length=120)
+    warranty_expires: date | None = None
+    insured: bool | None = None
+
+
+class ItemIn(ItemDetails):
     name: str = Field(min_length=1, max_length=200)
     category: str = Field(default="", max_length=80)
     qty: int = Field(default=1, ge=0, le=1_000_000)
@@ -151,7 +166,9 @@ class ItemIn(BaseModel):
     tags: list[str] = []
 
 
-class ItemUpdate(BaseModel):
+class ItemUpdate(ItemDetails):
+    """PATCH: only fields that are sent change; send null to clear an optional value."""
+
     name: str | None = Field(default=None, min_length=1, max_length=200)
     category: str | None = Field(default=None, max_length=80)
     qty: int | None = Field(default=None, ge=0, le=1_000_000)
@@ -182,10 +199,32 @@ class ItemOut(BaseModel):
     location: Location
     tags: list[TagOut]
     checkout: CheckoutOut | None
+    purchase_price: float | None
+    purchase_date: date | None
+    vendor: str
+    manufacturer: str
+    model: str
+    serial: str
+    warranty_expires: date | None
+    insured: bool
+    sold_price: float | None
+    sold_to: str
+    value: float | None
 
 
 class Retire(BaseModel):
     reason: str = Field(default="", max_length=200)
+    sold_price: Decimal | None = Money
+    sold_to: str = Field(default="", max_length=120)
+
+
+class ValueStats(BaseModel):
+    currency: str
+    total: float
+    items: int
+    priced_items: int
+    unpriced_items: int
+    insured_total: float
 
 
 class MoveItems(BaseModel):

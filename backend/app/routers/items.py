@@ -1,15 +1,79 @@
+from datetime import date
+
 from fastapi import APIRouter, HTTPException
-from sqlalchemy import exists, func, or_, select
+from sqlalchemy import Select, case, exists, func, or_, select
 from sqlalchemy.exc import IntegrityError
 
+from ..config import get_settings
 from ..deps import CurrentUser, Db
 from ..models import Bin, Checkout, Event, Item, Tag, User, Zone, item_tags, utcnow
-from ..schemas import CheckoutIn, CheckoutOut, EventOut, ItemIn, ItemOut, ItemUpdate, MoveItems, Retire
+from ..schemas import (
+    CheckoutIn,
+    CheckoutOut,
+    EventOut,
+    ItemDetails,
+    ItemIn,
+    ItemOut,
+    ItemUpdate,
+    MoveItems,
+    Retire,
+    ValueStats,
+)
 from ..services.events import record
 from ..services.queries import active_bin, get_item, item_query, resolve_tags
 from ..services.serialize import checkout_out, event_out, item_out, item_snapshot
 
 router = APIRouter(prefix="/api", tags=["items"])
+
+DETAIL_FIELDS = set(ItemDetails.model_fields)
+TEXT_DETAILS = {"vendor", "manufacturer", "model", "serial"}
+
+
+def apply_details(item: Item, values: dict) -> None:
+    """Set value/warranty fields; text fields treat null as empty, insured treats null as false."""
+    for field, value in values.items():
+        if field in TEXT_DETAILS:
+            value = (value or "").strip()
+        elif field == "insured":
+            value = bool(value)
+        setattr(item, field, value)
+
+
+def in_location(stmt: Select, room_id: int | None, zone_id: int | None, bin_id: int | None) -> Select:
+    if bin_id is not None:
+        stmt = stmt.where(Item.bin_id == bin_id)
+    if zone_id is not None:
+        stmt = stmt.where(Item.bin_id.in_(select(Bin.id).where(Bin.zone_id == zone_id)))
+    if room_id is not None:
+        stmt = stmt.where(Item.bin_id.in_(select(Bin.id).join(Zone).where(Zone.room_id == room_id)))
+    return stmt
+
+
+@router.get("/stats/value", response_model=ValueStats)
+def value_stats(
+    db: Db,
+    user: CurrentUser,
+    room_id: int | None = None,
+    zone_id: int | None = None,
+    bin_id: int | None = None,
+) -> ValueStats:
+    """Total of price × quantity over active items, optionally within one room, zone or bin."""
+    line = func.coalesce(Item.purchase_price * Item.qty, 0)
+    stmt = select(
+        func.coalesce(func.sum(line), 0),
+        func.count(Item.id),
+        func.count(Item.purchase_price),
+        func.coalesce(func.sum(case((Item.insured.is_(True), line), else_=0)), 0),
+    ).where(Item.status == "active")
+    total, count, priced, insured = db.execute(in_location(stmt, room_id, zone_id, bin_id)).one()
+    return ValueStats(
+        currency=get_settings().currency,
+        total=float(total),
+        items=count,
+        priced_items=priced,
+        unpriced_items=count - priced,
+        insured_total=float(insured),
+    )
 
 
 @router.get("/items", response_model=list[ItemOut])
@@ -24,6 +88,8 @@ def list_items(
     tag: str | None = None,
     checked_out: bool | None = None,
     unassigned: bool = False,
+    warranty_before: date | None = None,
+    has_value: bool | None = None,
     limit: int = 500,
     offset: int = 0,
 ) -> list[ItemOut]:
@@ -37,16 +103,19 @@ def list_items(
                 Item.name.ilike(like),
                 Item.category.ilike(like),
                 Item.notes.ilike(like),
+                Item.manufacturer.ilike(like),
+                Item.model.ilike(like),
+                Item.serial.ilike(like),
+                Item.vendor.ilike(like),
                 Item.bin_id.in_(select(Bin.id).where(or_(Bin.code.ilike(like), Bin.name.ilike(like)))),
                 Item.id.in_(select(item_tags.c.item_id).join(Tag).where(Tag.name.ilike(like))),
             )
         )
-    if bin_id is not None:
-        stmt = stmt.where(Item.bin_id == bin_id)
-    if zone_id is not None:
-        stmt = stmt.where(Item.bin_id.in_(select(Bin.id).where(Bin.zone_id == zone_id)))
-    if room_id is not None:
-        stmt = stmt.where(Item.bin_id.in_(select(Bin.id).join(Zone).where(Zone.room_id == room_id)))
+    stmt = in_location(stmt, room_id, zone_id, bin_id)
+    if warranty_before is not None:
+        stmt = stmt.where(Item.warranty_expires.is_not(None), Item.warranty_expires <= warranty_before)
+    if has_value is not None:
+        stmt = stmt.where(Item.purchase_price.is_not(None) if has_value else Item.purchase_price.is_(None))
     if unassigned:
         stmt = stmt.where(Item.bin_id.is_(None))
     if tag:
@@ -88,6 +157,7 @@ def create_item(body: ItemIn, db: Db, user: CurrentUser) -> ItemOut:
         bin_id=body.bin_id,
         tags=resolve_tags(db, body.tags),
     )
+    apply_details(item, body.model_dump(include=DETAIL_FIELDS, exclude_unset=True))
     db.add(item)
     db.flush()
     item = get_item(db, item.id)
@@ -101,10 +171,12 @@ def update_item(item_id: int, body: ItemUpdate, db: Db, user: CurrentUser) -> It
     item = get_item(db, item_id)
     if item.status != "active":
         raise HTTPException(409, "Restore this item before editing it")
+    sent = body.model_dump(exclude_unset=True)
     for field in ("name", "category", "qty", "notes"):
-        value = getattr(body, field)
+        value = sent.get(field)
         if value is not None:
             setattr(item, field, value.strip() if isinstance(value, str) and field != "notes" else value)
+    apply_details(item, {k: v for k, v in sent.items() if k in DETAIL_FIELDS})
     if body.tags is not None:
         item.tags = resolve_tags(db, body.tags)
     item.updated_at = utcnow()
@@ -121,6 +193,7 @@ def retire_item(item_id: int, body: Retire, db: Db, user: CurrentUser) -> ItemOu
     if item.open_checkout:
         raise HTTPException(409, "Check this item in before retiring it")
     item.status, item.retired_at, item.retire_reason = "retired", utcnow(), body.reason.strip()
+    item.sold_price, item.sold_to = body.sold_price, body.sold_to.strip()
     record(db, user, "item", item.id, "retired", {**item_snapshot(item), "reason": item.retire_reason})
     db.commit()
     return item_out(item)
@@ -134,6 +207,7 @@ def restore_item(item_id: int, db: Db, user: CurrentUser) -> ItemOut:
     if item.bin and item.bin.status != "active":
         item.bin_id = None
     item.status, item.retired_at, item.retire_reason = "active", None, ""
+    item.sold_price, item.sold_to = None, ""
     db.flush()
     db.expire(item, ["bin"])
     item = get_item(db, item_id)

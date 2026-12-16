@@ -7,6 +7,7 @@ import { passkeysSupported, registerPasskey } from "../api/webauthn";
 import { useSession } from "../App";
 import { Icon } from "../components/Icon";
 import { Sheet, TopBar, errorText, fmtDate, useToast } from "../components/ui";
+import { ValueLine } from "../components/value";
 
 export function SettingsPage() {
   const { user, features } = useSession();
@@ -29,8 +30,10 @@ export function SettingsPage() {
         <section className="card list">
           <Link className="li" to="/labels"><Icon name="label" /> <span className="grow">Print labels</span></Link>
           <a className="li" href="/api/export/items.csv"><Icon name="download" /> <span className="grow">Export items (CSV)</span></a>
+          <a className="li" href="/api/export/items.csv?columns=insurance"><Icon name="download" /> <span className="grow">Insurance list (CSV)<div className="muted small">Make, model, serial, price and location of every item</div></span></a>
         </section>
 
+        <ValueLine card />
         <Profile user={user} />
         {features.passkeys && <Passkeys />}
         <Tokens />

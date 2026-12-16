@@ -5,7 +5,9 @@ import { useBins, useCategories, useInvalidate } from "../api/hooks";
 import type { Bin, Item } from "../api/types";
 import { Icon } from "../components/Icon";
 import { BinPickerSheet, TagInput, ZoneSelect } from "../components/pickers";
+import { DetailsFields, draftToInput, emptyDetails } from "../components/details";
 import { TopBar, errorText, useToast, where } from "../components/ui";
+import { useCurrency } from "../App";
 
 const LAST_BIN = "kapaat:last-bin";
 
@@ -48,6 +50,8 @@ function AddItem({ presetBin }: { presetBin: string | null }) {
   const [tags, setTags] = useState<string[]>([]);
   const [binId, setBinId] = useState<number | null>(presetBin ? Number(presetBin) : lastBin());
   const [photo, setPhoto] = useState<File | null>(null);
+  const [details, setDetails] = useState(emptyDetails);
+  const currency = useCurrency();
   const [mode, setMode] = useState<"manual" | "ai">("manual");
   const [detecting, setDetecting] = useState(false);
   const [picking, setPicking] = useState(false);
@@ -64,6 +68,13 @@ function AddItem({ presetBin }: { presetBin: string | null }) {
       if (d.category) setCategory(d.category);
       if (d.notes) setNotes(d.notes);
       if (d.tags?.length) setTags(d.tags);
+      if (d.manufacturer || d.model) {
+        setDetails((cur) => ({
+          ...cur,
+          manufacturer: d.manufacturer || cur.manufacturer,
+          model: d.model || cur.model,
+        }));
+      }
     } catch (err) {
       toast(errorText(err), "err");
     } finally {
@@ -74,9 +85,14 @@ function AddItem({ presetBin }: { presetBin: string | null }) {
   const save = async (e: FormEvent, again: boolean) => {
     e.preventDefault();
     if (!name.trim()) return;
+    const { input, error } = draftToInput(details);
+    if (error) {
+      toast(error, "err");
+      return;
+    }
     setBusy(true);
     try {
-      const item = await post<Item>("/api/items", { name, qty, category, notes, tags, bin_id: bin?.id ?? null });
+      const item = await post<Item>("/api/items", { name, qty, category, notes, tags, bin_id: bin?.id ?? null, ...input });
       if (photo) await upload(`/api/items/${item.id}/photo`, photo);
       try {
         if (bin) localStorage.setItem(LAST_BIN, String(bin.id));
@@ -93,6 +109,7 @@ function AddItem({ presetBin }: { presetBin: string | null }) {
         setNotes("");
         setTags([]);
         setPhoto(null);
+        setDetails(emptyDetails());
       } else {
         nav(`/i/${item.id}`);
       }
@@ -152,6 +169,7 @@ function AddItem({ presetBin }: { presetBin: string | null }) {
         Notes
         <textarea className="input" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional" />
       </label>
+      <DetailsFields value={details} onChange={setDetails} currency={currency} />
       {mode === "manual" && (
         <label className="field">
           Photo

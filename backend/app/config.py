@@ -37,6 +37,8 @@ class Settings(BaseSettings):
 
     webhook_worker: bool = True
 
+    currency: str = Field(default="USD", pattern=r"^[A-Z]{3}$")  # ISO 4217 code used to display values
+
     vision_api_base: str = ""  # e.g. https://freellmapi.home.mihirfamily.com/v1 ("" disables AI detection)
     vision_api_key: str = ""
     vision_model: str = "auto"  # "auto" lets an OpenAI-compatible router fail over across providers

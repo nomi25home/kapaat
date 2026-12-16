@@ -55,7 +55,9 @@ export function upload<T>(path: string, file: File): Promise<T> {
   return api<T>(path, { method: "POST", body: form });
 }
 
-export function detectItemPhoto(file: File): Promise<{ name: string; category: string; notes: string; tags: string[] }> {
+export function detectItemPhoto(
+  file: File,
+): Promise<{ name: string; category: string; notes: string; tags: string[]; manufacturer?: string; model?: string }> {
   return upload("/api/items/detect-photo", file);
 }
 

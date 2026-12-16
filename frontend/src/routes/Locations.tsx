@@ -5,6 +5,7 @@ import { useInvalidate, useLocations } from "../api/hooks";
 import type { Room, Zone } from "../api/types";
 import { Icon } from "../components/Icon";
 import { Empty, Loading, Sheet, TopBar, errorText, useToast } from "../components/ui";
+import { ValueLine } from "../components/value";
 
 type Editing =
   | { kind: "room"; room?: Room }
@@ -37,6 +38,7 @@ export function LocationsPage() {
               <Link className="grow" to={`/?view=bins&room=${r.id}`} style={{ color: "inherit", fontWeight: 700 }}>
                 {r.name}
               </Link>
+              <ValueLine where={{ room_id: r.id }} compact />
               <button className="iconbtn" aria-label={`Edit ${r.name}`} onClick={() => setEditing({ kind: "room", room: r })}>
                 <Icon name="edit" size={18} />
               </button>

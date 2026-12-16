@@ -1,14 +1,18 @@
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
+from decimal import Decimal
 
 from sqlalchemy import (
     JSON,
     BigInteger,
+    Boolean,
     Column,
+    Date,
     DateTime,
     ForeignKey,
     Index,
     Integer,
     LargeBinary,
+    Numeric,
     Sequence,
     String,
     Table,
@@ -140,6 +144,17 @@ class Item(Base):
     updated_at: Mapped[datetime] = mapped_column(Timestamp, default=utcnow, onupdate=utcnow)
     retired_at: Mapped[datetime | None] = mapped_column(Timestamp)
     retire_reason: Mapped[str] = mapped_column(String(200), default="")
+    # Value & warranty (all optional). purchase_price is per unit; value = price × qty.
+    purchase_price: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+    purchase_date: Mapped[date | None] = mapped_column(Date)
+    vendor: Mapped[str] = mapped_column(String(120), default="", server_default="")
+    manufacturer: Mapped[str] = mapped_column(String(120), default="", server_default="")
+    model: Mapped[str] = mapped_column(String(120), default="", server_default="")
+    serial: Mapped[str] = mapped_column(String(120), default="", server_default="")
+    warranty_expires: Mapped[date | None] = mapped_column(Date, index=True)
+    insured: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    sold_price: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+    sold_to: Mapped[str] = mapped_column(String(120), default="", server_default="")
     bin: Mapped[Bin | None] = relationship()
     tags: Mapped[list[Tag]] = relationship(secondary=item_tags, order_by="Tag.name")
     open_checkout: Mapped["Checkout | None"] = relationship(

@@ -14,6 +14,7 @@ export interface Features {
   oidc: boolean;
   oidc_name: string;
   passkeys: boolean;
+  currency: string;
 }
 
 export interface Me {
@@ -93,6 +94,38 @@ export interface Item {
   location: Location;
   tags: Tag[];
   checkout: Checkout | null;
+  purchase_price: number | null;
+  purchase_date: string | null;
+  vendor: string;
+  manufacturer: string;
+  model: string;
+  serial: string;
+  warranty_expires: string | null;
+  insured: boolean;
+  sold_price: number | null;
+  sold_to: string;
+  value: number | null;
+}
+
+/** Optional value/warranty fields as sent to the API; prices are strings to avoid float rounding. */
+export interface ItemDetailsInput {
+  purchase_price: string | null;
+  purchase_date: string | null;
+  vendor: string;
+  manufacturer: string;
+  model: string;
+  serial: string;
+  warranty_expires: string | null;
+  insured: boolean;
+}
+
+export interface ValueStats {
+  currency: string;
+  total: number;
+  items: number;
+  priced_items: number;
+  unpriced_items: number;
+  insured_total: number;
 }
 
 export interface HistoryEvent {
