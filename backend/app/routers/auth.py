@@ -75,7 +75,7 @@ def features_payload(db: Db) -> dict:
         "currency": s.currency,
         "warranty_days": int(reminders.config(db)["warranty_days"]),
         "version": __version__,
-        "vision": vision.load_config(db).active,
+        **vision.features(vision.load_config(db)),
     }
 
 

@@ -222,7 +222,19 @@ def public_config(cfg: VisionConfig) -> dict:
         "key_set": bool(cfg.api_key),
         "key_hint": key_hint(cfg.api_key),
         "key_unreadable": cfg.key_unreadable,
+        "local": is_local(cfg),
     }
+
+
+def is_local(cfg: VisionConfig) -> bool:
+    """Whether photos stay on the user's own network (a local preset, or a loopback/LAN address)."""
+    host = _host(cfg.base_url)
+    return bool(PRESET_BY_ID.get(cfg.provider, {}).get("local")) or _is_loopback(host) or _is_private(host)
+
+
+def features(cfg: VisionConfig) -> dict:
+    """The public feature flags. AI from photo itself is admin-only (it spends the admin's credit)."""
+    return {"vision": cfg.active, "vision_local": cfg.active and is_local(cfg)}
 
 
 # --- errors ----------------------------------------------------------------------------

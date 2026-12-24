@@ -337,11 +337,29 @@ def test_models_failure_is_reported_not_raised(admin, provider):
 # --- Add Item ----------------------------------------------------------------------------------
 
 
-def test_detect_photo_errors_are_readable(admin, member, provider):
+def test_detect_photo_is_admin_only(admin, member, provider):
     admin.put("/api/settings/vision", json=openai_form())
-    assert detect(member).status_code == 200  # any signed-in user can use it once enabled
+    assert detect(admin).status_code == 200
+    n = len(provider.calls)
+    assert detect(member).status_code == 403  # every call spends the admin's credit
+    assert len(provider.calls) == n
+
+
+def test_features_say_whether_photos_stay_local(anon, admin):
+    assert anon.get("/api/auth/features").json()["vision_local"] is False
+    admin.put("/api/settings/vision", json=openai_form())
+    f = anon.get("/api/auth/features").json()
+    assert (f["vision"], f["vision_local"]) == (True, False)
+    local = {"provider": "custom", "base_url": "http://192.168.1.20:11434/v1", "model": "m", "enabled": True}
+    admin.put("/api/settings/vision", json=local)
+    f = anon.get("/api/auth/features").json()
+    assert (f["vision"], f["vision_local"]) == (True, True)
+
+
+def test_detect_photo_errors_are_readable(admin, provider):
+    admin.put("/api/settings/vision", json=openai_form())
     provider.status = 401
-    r = detect(member)
+    r = detect(admin)
     assert r.status_code == 502
     detail = r.json()["detail"]
     assert detail.startswith("Couldn't detect item details: HTTP 401")

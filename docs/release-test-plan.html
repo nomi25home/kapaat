@@ -1119,12 +1119,12 @@ const PLAN = [
   "cases": [
    {
     "id": "VISION-01",
-    "title": "Off on a fresh install",
+    "title": "Off on a fresh install; admins only",
     "steps": [
      "Fresh install, no VISION_* env vars",
      "Open Add Item as admin, then as a member"
     ],
-    "expect": "No AI mode; the admin sees a link to the AI from photo settings, a member sees nothing",
+    "expect": "No AI mode; the admin sees a link to the AI from photo settings, a member sees nothing (also once it is on; detect-photo is 403 for members)",
     "auto": "pass",
     "evidence": "Browser check + backend tests"
    },

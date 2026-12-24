@@ -20,6 +20,7 @@ export interface Features {
   warranty_days: number;
   version: string;
   vision: boolean;
+  vision_local: boolean;
 }
 
 export interface Me {
@@ -224,6 +225,7 @@ export interface VisionSettings {
   key_set: boolean;
   key_hint: string;
   key_unreadable: boolean;
+  local: boolean;
   presets: VisionPreset[];
 }
 

@@ -16,7 +16,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and
 ### Changed
 
 - Settings saved in the app take precedence over `VISION_API_BASE` / `VISION_API_KEY` / `VISION_MODEL`. Those env vars still work as the starting configuration, so existing deployments keep working with no changes. An unset `VISION_MODEL` still means `auto`.
-- Add Item shows **AI from photo** only when it's set up. Admins see a link to the setup screen instead.
+- **AI from photo is now admin-only**, because every photo is billed to the provider account the admin set up. Members no longer see the mode, and `POST /api/items/detect-photo` returns 403 for them. On Add Item it appears only when it's set up; otherwise admins see a link to the setup screen.
+- When a cloud provider is used, Settings and Add Item say that photos are sent to that provider. With Ollama, LM Studio or another address on your network, they stay local and no note is shown. `/api/auth/features` gains `vision` and `vision_local`.
 - Detection is more forgiving:
   - The API key is optional, for Ollama and LM Studio.
   - When a server rejects JSON mode, detection retries without it.

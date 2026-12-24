@@ -127,7 +127,7 @@ function AddItem({ presetBin }: { presetBin: string | null }) {
 
   return (
     <form className="stack" onSubmit={(e) => save(e, false)}>
-      {features.vision ? (
+      {features.vision && user.role === "admin" ? (
         <div className="segmented">
           <button type="button" className={mode === "manual" ? "on" : ""} onClick={() => setMode("manual")}>Manual entry</button>
           <button type="button" className={mode === "ai" ? "on" : ""} onClick={() => setMode("ai")}>AI from photo</button>
@@ -139,11 +139,14 @@ function AddItem({ presetBin }: { presetBin: string | null }) {
           </div>
         )
       )}
-      {features.vision && mode === "ai" && (
+      {features.vision && user.role === "admin" && mode === "ai" && (
         <label className="field">
           Photo {detecting && <span className="muted small">Detecting item details…</span>}
           <input className="input" type="file" accept="image/*" capture="environment" onChange={(e) => pickPhoto(e.target.files?.[0] ?? null)} />
-          <span className="muted small">Take or choose a photo — AI fills in the fields below. Review before saving.</span>
+          <span className="muted small">
+            Take or choose a photo — AI fills in the fields below. Review before saving.
+            {!features.vision_local && " The photo is sent to your AI provider to be identified."}
+          </span>
         </label>
       )}
       <label className="field">

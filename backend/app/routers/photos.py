@@ -10,7 +10,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlalchemy import select
 
 from ..config import get_settings
-from ..deps import CurrentUser, Db
+from ..deps import AdminUser, CurrentUser, Db
 from ..models import Attachment
 from ..services import vision
 from ..services.events import record
@@ -64,7 +64,8 @@ def _remove(name: str | None) -> None:
 
 
 @router.post("/items/detect-photo")
-async def detect_photo(file: UploadFile, db: Db, user: CurrentUser) -> dict:
+async def detect_photo(file: UploadFile, db: Db, admin: AdminUser) -> dict:
+    """Admins only: every call is billed to the provider account the admin configured."""
     cfg = vision.load_config(db)
     if not cfg.active:
         raise HTTPException(503, "AI from photo isn't set up")

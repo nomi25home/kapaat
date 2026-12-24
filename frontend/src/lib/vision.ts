@@ -47,3 +47,31 @@ export function canListModels(draft: VisionDraft, saved: VisionSettings, preset?
   if (!/^https?:\/\/\S+/.test(draft.base_url.trim())) return false;
   return !preset?.key_required || !!draft.api_key.trim() || keepsSavedKey(draft, saved);
 }
+
+/** Whether photos stay on the user's own network: a local preset, or a loopback / LAN / bare-name address. */
+export function isLocal(draft: VisionDraft, preset?: VisionPreset): boolean {
+  if (preset?.local) return true;
+  let host = "";
+  try {
+    host = new URL(draft.base_url.trim()).hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  } catch {
+    return false;
+  }
+  if (!host) return false;
+  if (["localhost", "0.0.0.0", "::1", "host.docker.internal"].includes(host)) return true;
+  if (/\.(local|lan|home|internal)$/.test(host)) return true;
+  if (/^(127|10)\.\d+\.\d+\.\d+$/.test(host) || /^192\.168\.\d+\.\d+$/.test(host)) return true;
+  if (/^172\.(1[6-9]|2\d|3[01])\.\d+\.\d+$/.test(host)) return true;
+  if (/^f[cd][0-9a-f]{2}:/.test(host)) return true;
+  return !host.includes(".") && !host.includes(":"); // a bare name like "ollama": another container
+}
+
+/** Who receives the photos: the preset's name, or the host of a custom address. */
+export function providerName(draft: VisionDraft, preset?: VisionPreset): string {
+  if (preset && preset.id !== "custom") return preset.label;
+  try {
+    return new URL(draft.base_url.trim()).hostname || "this provider";
+  } catch {
+    return "this provider";
+  }
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { VisionPreset, VisionSettings } from "../api/types";
-import { applyPreset, canListModels, draftFrom, keepsSavedKey, keyPlaceholder } from "./vision";
+import { applyPreset, canListModels, draftFrom, isLocal, keepsSavedKey, keyPlaceholder, providerName } from "./vision";
 
 const presets: VisionPreset[] = [
   { id: "openai", label: "OpenAI", base_url: "https://api.openai.com/v1", model: "gpt-4o-mini", key_required: true, local: false },
@@ -18,6 +18,7 @@ const saved: VisionSettings = {
   key_set: true,
   key_hint: "…1234",
   key_unreadable: false,
+  local: false,
   presets,
 };
 
@@ -64,5 +65,30 @@ describe("canListModels", () => {
     expect(canListModels({ ...draftFrom(none), api_key: "sk-x" }, none, presets[0])).toBe(true);
     expect(canListModels(draftFrom(saved), saved, presets[0])).toBe(true);
     expect(canListModels(applyPreset(draftFrom(none), "ollama", presets), none, presets[1])).toBe(true);
+  });
+});
+
+describe("isLocal", () => {
+  const at = (base_url: string) => ({ ...draftFrom(saved), provider: "custom", base_url });
+  it("knows when photos stay on your network", () => {
+    for (const u of ["http://localhost:11434/v1", "http://192.168.1.20:1234/v1", "http://10.0.0.5/v1", "http://172.20.0.3/v1", "http://ollama:11434/v1", "http://nas.local/v1", "http://host.docker.internal:11434/v1"]) {
+      expect(isLocal(at(u)), u).toBe(true);
+    }
+  });
+  it("treats public hosts as cloud", () => {
+    for (const u of ["https://api.openai.com/v1", "https://openrouter.ai/api/v1", "http://172.32.0.1/v1", "", "not a url"]) {
+      expect(isLocal(at(u)), u).toBe(false);
+    }
+  });
+  it("trusts a local preset", () => {
+    expect(isLocal(applyPreset(draftFrom(saved), "ollama", presets), presets[1])).toBe(true);
+  });
+});
+
+describe("providerName", () => {
+  it("names the preset, the custom host, or falls back on half-typed input", () => {
+    expect(providerName(draftFrom(saved), presets[0])).toBe("OpenAI");
+    expect(providerName({ ...draftFrom(saved), base_url: "https://llm.example.com/v1" }, presets[2])).toBe("llm.example.com");
+    expect(providerName({ ...draftFrom(saved), base_url: "http://" }, presets[2])).toBe("this provider");
   });
 });

@@ -13,6 +13,7 @@ def test_optional_methods_disabled_by_default(anon, admin):
         "warranty_days": 30,
         "version": "2.4.0",
         "vision": False,
+        "vision_local": False,
     }
     assert anon.get("/api/auth/oidc/login", follow_redirects=False).status_code == 404
     assert anon.post("/api/auth/passkeys/login/options").status_code == 404

@@ -9,7 +9,7 @@ import { useSession } from "../App";
 import { Icon } from "../components/Icon";
 import { Sheet, TopBar, errorText, fmtDate, useToast } from "../components/ui";
 import { ValueLine } from "../components/value";
-import { applyPreset, canListModels, draftFrom, keepsSavedKey, keyPlaceholder, type VisionDraft } from "../lib/vision";
+import { applyPreset, canListModels, draftFrom, isLocal, keepsSavedKey, keyPlaceholder, providerName, type VisionDraft } from "../lib/vision";
 
 export function SettingsPage() {
   const { user, features } = useSession();
@@ -262,7 +262,7 @@ function AiFromPhoto() {
   return (
     <Section title="AI from photo" id="ai-from-photo">
       <div className="muted small">
-        On Add Item, take a photo and a vision model fills in the name, category, notes and tags for you to check. Use a cloud provider with an API key, or a model running on your own network.
+        On Add Item, take a photo and a vision model fills in the name, category, notes and tags for you to check. Use a cloud provider with an API key, or a model running on your own network. Only admins can use it, since every photo is billed to this account.
       </div>
       {data.source === "env" && !draft && (
         <div className="muted small">Currently set by the <code>VISION_*</code> environment variables. Saving here takes over from them.</div>
@@ -278,6 +278,11 @@ function AiFromPhoto() {
         Base URL
         <input className="input" type="url" inputMode="url" autoComplete="off" spellCheck={false} placeholder="https://…/v1" value={form.base_url} onChange={(e) => edit({ base_url: e.target.value })} />
       </label>
+      {form.base_url.trim() && !isLocal(form, preset) && (
+        <div className="muted small">
+          Photos you detect are sent to {providerName(form, preset)} to be identified. To keep them on your own network, use Ollama or LM Studio.
+        </div>
+      )}
       {preset?.local && (
         <div className="muted small">
           The model server must be reachable from the Kapaat server container, not just from your laptop. <code>localhost</code> there is Kapaat itself: use <code>host.docker.internal</code> for a server on the Docker host, or its LAN IP.

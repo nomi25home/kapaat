@@ -189,7 +189,7 @@ AI from photo is off on a new install. An admin turns it on under **More → AI 
 1. **Pick a provider.** The base URL and a vision model are filled in for you, and you can change either. When the server lists its models, they're offered as you type.
 2. **Add a key** if the provider needs one.
 3. **Test connection.** Kapaat sends a small sample photo (a cup of espresso) through the same path Add Item uses, then shows what the model saw. If it fails, you see the provider's error and a hint.
-4. **Turn it on and Save.** The **AI from photo** mode then appears on Add Item for everyone.
+4. **Turn it on and Save.** The **AI from photo** mode then appears on Add Item for admins. It's admin-only because every photo is billed to the account you set up.
 
 | Setup | What to enter |
 |---|---|
@@ -198,6 +198,8 @@ AI from photo is off on a new install. An admin turns it on under **More → AI 
 | **Custom or router** (LiteLLM, vLLM, freellmapi and others) | Choose **Custom**, enter the base URL (usually ending in `/v1`), a model name (`auto` for routers that pick one) and a key if the server needs one. |
 
 **Where the settings come from.** Once an admin has saved this screen, its settings are used, and the `VISION_*` env vars are ignored. Until then, the `VISION_*` env vars apply, and a set `VISION_API_BASE` turns the feature on, as in earlier versions, so existing deployments keep working after an upgrade. Without either, the feature is off.
+
+**Privacy:** with a cloud provider, each photo you detect is sent to that provider, and the app says so. With Ollama or LM Studio, photos never leave your network.
 
 The API key stays on the server, **encrypted** with a key derived from `SECRET_KEY`, so database dumps and backups hold only ciphertext. The app only ever shows its last four characters. The key is never logged, and it's never included in webhook payloads or exports. If you change `SECRET_KEY`, the saved key can't be decrypted any more: the settings screen says so, and you enter it again.
 
