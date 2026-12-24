@@ -1112,6 +1112,91 @@ const PLAN = [
     "expect": "One digest arrives around that hour"
    }
   ]
+ },
+ {
+  "id": "VISION",
+  "title": "Unreleased · AI from photo setup",
+  "cases": [
+   {
+    "id": "VISION-01",
+    "title": "Off on a fresh install; admins only",
+    "steps": [
+     "Fresh install, no VISION_* env vars",
+     "Open Add Item as admin, then as a member"
+    ],
+    "expect": "No AI mode; the admin sees a link to the AI from photo settings, a member sees nothing (also once it is on; detect-photo is 403 for members)",
+    "auto": "pass",
+    "evidence": "Browser check + backend tests"
+   },
+   {
+    "id": "VISION-02",
+    "title": "Presets fill in, stay editable",
+    "steps": [
+     "More → AI from photo → choose each provider"
+    ],
+    "expect": "URL and model are filled in (Custom clears them); key says Required for cloud, Optional for local",
+    "auto": "pass",
+    "evidence": "Browser check"
+   },
+   {
+    "id": "VISION-03",
+    "title": "Test before saving",
+    "steps": [
+     "Enter values, Test connection"
+    ],
+    "expect": "Sample photo detected (name, category, tags); nothing saved yet",
+    "auto": "pass",
+    "evidence": "Browser check (fake provider) + backend tests"
+   },
+   {
+    "id": "VISION-04",
+    "title": "Key masked, kept, removable",
+    "steps": [
+     "Save with a key, reload",
+     "Save again with the field blank",
+     "Remove key, Save"
+    ],
+    "expect": "Only …last-4 shown; blank keeps the key; Remove key clears it; the key appears in no API response",
+    "auto": "pass",
+    "evidence": "Browser check + backend tests"
+   },
+   {
+    "id": "VISION-05",
+    "title": "Readable errors",
+    "steps": [
+     "Wrong key, wrong model, unreachable address in Test and on Add Item"
+    ],
+    "expect": "HTTP status + provider message + hint (key rejected / wrong URL or model / reachable from the container)",
+    "auto": "pass",
+    "evidence": "Browser check + backend tests"
+   },
+   {
+    "id": "VISION-06",
+    "title": "Real OpenAI key",
+    "steps": [
+     "Pick OpenAI, paste a key, Test, turn on, Save",
+     "Add an item from a photo"
+    ],
+    "expect": "Detection works end to end"
+   },
+   {
+    "id": "VISION-07",
+    "title": "Real Ollama on the Docker host",
+    "steps": [
+     "ollama pull qwen2.5vl:7b, OLLAMA_HOST=0.0.0.0",
+     "Pick Ollama (no key), Test, Save"
+    ],
+    "expect": "Detection works with no key"
+   },
+   {
+    "id": "VISION-08",
+    "title": "Existing env-var install upgrades",
+    "steps": [
+     "Upgrade a server that has VISION_API_BASE/KEY (no VISION_MODEL) in .env"
+    ],
+    "expect": "AI from photo keeps working with no changes; Settings shows 'set by the environment variables'"
+   }
+  ]
  }
 ];
 

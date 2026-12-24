@@ -2,13 +2,14 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { del, get, patch, post, put } from "../api/client";
-import type { ApiToken, FieldDef, FieldType, ReminderSettings, User, WebhookStatus } from "../api/types";
+import type { ApiToken, FieldDef, FieldType, ReminderSettings, User, VisionSettings, VisionTestResult, WebhookStatus } from "../api/types";
 import { passkeysSupported, registerPasskey } from "../api/webauthn";
 import { useFields } from "../api/hooks";
 import { useSession } from "../App";
 import { Icon } from "../components/Icon";
 import { Sheet, TopBar, errorText, fmtDate, useToast } from "../components/ui";
 import { ValueLine } from "../components/value";
+import { applyPreset, canListModels, draftFrom, isLocal, keepsSavedKey, keyPlaceholder, providerName, type VisionDraft } from "../lib/vision";
 
 export function SettingsPage() {
   const { user, features } = useSession();
@@ -41,6 +42,7 @@ export function SettingsPage() {
         {user.role === "admin" && <Users me={user} />}
         {user.role === "admin" && <CustomFields />}
         {user.role === "admin" && <Reminders />}
+        {user.role === "admin" && <AiFromPhoto />}
         {user.role === "admin" && <Webhook />}
 
         <button className="btn" onClick={() => logout().catch((e) => toast(errorText(e), "err"))}>
@@ -52,10 +54,10 @@ export function SettingsPage() {
   );
 }
 
-function Section({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
+function Section({ title, children, action, id }: { title: string; children: ReactNode; action?: ReactNode; id?: string }) {
   return (
     <>
-      <div className="row spread">
+      <div className="row spread" id={id}>
         <h3>{title}</h3>
         {action}
       </div>
@@ -190,6 +192,143 @@ function Reminders() {
       <button className="btn sm" disabled={running} onClick={runNow}>
         {running ? "Sending…" : "Send reminders now"}
       </button>
+    </Section>
+  );
+}
+
+function AiFromPhoto() {
+  const toast = useToast();
+  const qc = useQueryClient();
+  const { data, refetch } = useQuery({ queryKey: ["vision"], queryFn: () => get<VisionSettings>("/api/settings/vision") });
+  const [draft, setDraft] = useState<VisionDraft | null>(null);
+  const [models, setModels] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [test, setTest] = useState<VisionTestResult | null>(null);
+  const [toggleKey, setToggleKey] = useState(0); // remounts the toggle if a save is refused
+  const form = draft ?? (data ? draftFrom(data) : null);
+  const preset = data?.presets.find((p) => p.id === form?.provider);
+  const listable = !!(form && data && canListModels(form, data, preset));
+
+  // Offer the endpoint's model names as suggestions. Any failure just leaves free text.
+  useEffect(() => {
+    if (!form || !listable) return setModels([]);
+    let live = true;
+    const t = setTimeout(() => {
+      post<{ models: string[] }>("/api/settings/vision/models", form)
+        .then((r) => live && setModels(r.models))
+        .catch(() => live && setModels([]));
+    }, 600);
+    return () => { live = false; clearTimeout(t); };
+  }, [listable, form?.provider, form?.base_url, form?.api_key, form?.clear_key]);
+
+  // Arriving from Add Item's "Set up AI from photo" link.
+  const loaded = !!data;
+  useEffect(() => {
+    if (loaded && window.location.hash === "#ai-from-photo") document.getElementById("ai-from-photo")?.scrollIntoView({ block: "start" });
+  }, [loaded]);
+
+  if (!data || !form) return null;
+  const edit = (patch: Partial<VisionDraft>) => { setDraft({ ...form, ...patch }); setTest(null); };
+  const keyKept = keepsSavedKey(form, data);
+  const save = async (body: VisionDraft) => {
+    setSaving(true);
+    try {
+      const saved = await put<VisionSettings>("/api/settings/vision", body);
+      qc.setQueryData(["vision"], saved);
+      setDraft(null);
+      await qc.invalidateQueries({ queryKey: ["me"] });
+      toast(saved.active ? "Saved — AI from photo is on" : "Saved");
+    } catch (e) {
+      toast(errorText(e), "err");
+      setToggleKey((k) => k + 1);
+      await refetch();
+    } finally {
+      setSaving(false);
+    }
+  };
+  const runTest = async () => {
+    setTesting(true);
+    setTest(null);
+    try {
+      setTest(await post<VisionTestResult>("/api/settings/vision/test", form));
+    } catch (e) {
+      toast(errorText(e), "err");
+    } finally {
+      setTesting(false);
+    }
+  };
+
+  return (
+    <Section title="AI from photo" id="ai-from-photo">
+      <div className="muted small">
+        On Add Item, take a photo and a vision model fills in the name, category, notes and tags for you to check. Use a cloud provider with an API key, or a model running on your own network. Only admins can use it, since every photo is billed to this account.
+      </div>
+      {data.source === "env" && !draft && (
+        <div className="muted small">Currently set by the <code>VISION_*</code> environment variables. Saving here takes over from them.</div>
+      )}
+      <Toggle key={toggleKey} label="Use AI from photo" checked={form.enabled} onChange={(v) => (draft ? edit({ enabled: v }) : save({ ...form, enabled: v }))} />
+      <label className="field">
+        Provider
+        <select className="input" value={form.provider} onChange={(e) => edit(applyPreset(form, e.target.value, data.presets))}>
+          {data.presets.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+        </select>
+      </label>
+      <label className="field">
+        Base URL
+        <input className="input" type="url" inputMode="url" autoComplete="off" spellCheck={false} placeholder="https://…/v1" value={form.base_url} onChange={(e) => edit({ base_url: e.target.value })} />
+      </label>
+      {form.base_url.trim() && !isLocal(form, preset) && (
+        <div className="muted small">
+          Photos you detect are sent to {providerName(form, preset)} to be identified. To keep them on your own network, use Ollama or LM Studio.
+        </div>
+      )}
+      {preset?.local && (
+        <div className="muted small">
+          The model server must be reachable from the Kapaat server container, not just from your laptop. <code>localhost</code> there is Kapaat itself: use <code>host.docker.internal</code> for a server on the Docker host, or its LAN IP.
+        </div>
+      )}
+      <label className="field">
+        Model
+        <input className="input" list="vision-models" autoComplete="off" spellCheck={false} placeholder="A vision-capable model, e.g. gpt-4o-mini" value={form.model} onChange={(e) => edit({ model: e.target.value })} />
+        <datalist id="vision-models">{models.map((m) => <option key={m} value={m} />)}</datalist>
+        {models.length > 0 && <span className="muted small">{models.length} models available on this server — start typing to pick one.</span>}
+      </label>
+      <label className="field">
+        API key
+        <div className="row nowrap">
+          <input className="input grow" type="password" autoComplete="new-password" placeholder={keyPlaceholder(form, data, preset)} value={form.api_key} onChange={(e) => edit({ api_key: e.target.value, clear_key: false })} />
+          {keyKept && <button type="button" className="btn sm ghost" onClick={() => edit({ api_key: "", clear_key: true })}>Remove key</button>}
+        </div>
+        {data.key_set && !keyKept && !form.api_key && <span className="muted small">The saved key will be removed when you save.</span>}
+        {data.key_unreadable && !form.api_key && <span className="error small">The saved key can't be decrypted — SECRET_KEY has changed. Enter the key again.</span>}
+        <span className="muted small">Stored encrypted on the server and never shown again.</span>
+      </label>
+      <div className="row">
+        <button className="btn sm primary" disabled={saving || !draft} onClick={() => save(form)}>{saving ? "Saving…" : "Save"}</button>
+        <button className="btn sm" disabled={testing || !form.base_url.trim() || !form.model.trim()} onClick={runTest}>{testing ? "Testing…" : "Test connection"}</button>
+        {draft && <button className="btn sm ghost" onClick={() => { setDraft(null); setTest(null); }}>Cancel</button>}
+      </div>
+      {testing && <div className="muted small">Sending a sample photo to {form.model}… local models can take up to a minute.</div>}
+      {test?.ok && (
+        <div className="stack small" role="status">
+          <strong>✓ It works — {test.model} answered in {(test.elapsed_ms / 1000).toFixed(1)} s</strong>
+          <div>
+            <span className="muted">Sample photo detected as</span> <strong>{test.result.name}</strong>
+            {test.result.category && <span className="muted"> · {test.result.category}</span>}
+          </div>
+          {test.result.tags.length > 0 && <div className="row">{test.result.tags.map((t) => <span key={t} className="tag">{t}</span>)}</div>}
+          {(test.result.manufacturer || test.result.model) && <div className="muted">{[test.result.manufacturer, test.result.model].filter(Boolean).join(" ")}</div>}
+          {draft && <div className="muted">Save to start using it.</div>}
+        </div>
+      )}
+      {test && !test.ok && (
+        <div className="stack small" role="alert">
+          <div className="error">✗ {test.status ? `HTTP ${test.status}: ` : ""}{test.message}</div>
+          {test.hint && <div>{test.hint}</div>}
+        </div>
+      )}
+      <div className="small muted">{data.active ? `On · ${data.model}` : "Off"}</div>
     </Section>
   );
 }

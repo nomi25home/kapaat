@@ -19,6 +19,8 @@ export interface Features {
   currency: string;
   warranty_days: number;
   version: string;
+  vision: boolean;
+  vision_local: boolean;
 }
 
 export interface Me {
@@ -203,3 +205,39 @@ export interface ReminderSettings {
   last_run?: string;
   last_result?: { emails: number; webhook_events: number; warranty: number; overdue: number; skipped: boolean };
 }
+
+export interface VisionPreset {
+  id: string;
+  label: string;
+  base_url: string;
+  model: string;
+  key_required: boolean;
+  local: boolean;
+}
+
+export interface VisionSettings {
+  provider: string;
+  base_url: string;
+  model: string;
+  enabled: boolean;
+  active: boolean;
+  source: "settings" | "env" | "none";
+  key_set: boolean;
+  key_hint: string;
+  key_unreadable: boolean;
+  local: boolean;
+  presets: VisionPreset[];
+}
+
+export interface VisionDetection {
+  name: string;
+  category: string;
+  notes: string;
+  tags: string[];
+  manufacturer: string;
+  model: string;
+}
+
+export type VisionTestResult =
+  | { ok: true; result: VisionDetection; elapsed_ms: number; model: string }
+  | { ok: false; status: number | null; message: string; hint: string; elapsed_ms: number; model: string };

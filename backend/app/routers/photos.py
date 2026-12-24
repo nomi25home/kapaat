@@ -3,14 +3,14 @@ import re
 import uuid
 from pathlib import Path
 
-import httpx
 from fastapi import APIRouter, HTTPException, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlalchemy import select
 
 from ..config import get_settings
-from ..deps import CurrentUser, Db
+from ..deps import AdminUser, CurrentUser, Db
 from ..models import Attachment
 from ..services import vision
 from ..services.events import record
@@ -64,15 +64,17 @@ def _remove(name: str | None) -> None:
 
 
 @router.post("/items/detect-photo")
-async def detect_photo(file: UploadFile, user: CurrentUser) -> dict:
-    limit = get_settings().max_upload_mb * 1024 * 1024
-    data = await file.read(limit + 1)
-    if len(data) > limit:
-        raise HTTPException(413, f"Photo is larger than {get_settings().max_upload_mb} MB")
+async def detect_photo(file: UploadFile, db: Db, admin: AdminUser) -> dict:
+    """Admins only: every call is billed to the provider account the admin configured."""
+    cfg = vision.load_config(db)
+    if not cfg.active:
+        raise HTTPException(503, "AI from photo isn't set up")
+    data = await _read(file)
     try:
-        return vision.detect_item(data)
-    except (httpx.HTTPError, UnidentifiedImageError, KeyError, ValueError) as exc:
-        raise HTTPException(502, "Could not detect item details, try again") from exc
+        # The model call is blocking and can take a while; keep it off the event loop.
+        return await run_in_threadpool(vision.detect_item, data, cfg)
+    except vision.VisionError as exc:
+        raise HTTPException(502, f"Couldn't detect item details: {exc.summary()}") from exc
 
 
 @router.post("/items/{item_id}/photo")

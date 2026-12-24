@@ -6,6 +6,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and
 
 ---
 
+## [Unreleased]
+
+### Added
+
+- **Settings → AI from photo** (admins): pick a provider (OpenAI, OpenRouter, Google Gemini, Ollama, LM Studio, or any OpenAI-compatible endpoint), and the base URL and a vision model are filled in for you. Paste a key, or none for a local model, then **Test connection**: it sends a bundled sample photo through the real detection path and shows what came back, or the provider's error with a plain-language hint. Model names are suggested from the endpoint's `/models` list. It's off until you turn it on.
+- The API key is stored on the server only, **encrypted at rest** with a key derived from `SECRET_KEY`. Responses show whether a key is set and its last four characters, never the key itself, and the key is redacted from provider error messages and never logged. Leaving the field blank keeps the key, and **Remove key** deletes it. A saved key is only ever sent to the server it was entered for.
+
+### Changed
+
+- Settings saved in the app take precedence over `VISION_API_BASE` / `VISION_API_KEY` / `VISION_MODEL`. Those env vars still work as the starting configuration, so existing deployments keep working with no changes. An unset `VISION_MODEL` still means `auto`.
+- **AI from photo is now admin-only**, because every photo is billed to the provider account the admin set up. Members no longer see the mode, and `POST /api/items/detect-photo` returns 403 for them. On Add Item it appears only when it's set up; otherwise admins see a link to the setup screen.
+- When a cloud provider is used, Settings and Add Item say that photos are sent to that provider. With Ollama, LM Studio or another address on your network, they stay local and no note is shown. `/api/auth/features` gains `vision` and `vision_local`.
+- Detection is more forgiving:
+  - The API key is optional, for Ollama and LM Studio.
+  - When a server rejects JSON mode, detection retries without it.
+  - Replies with JSON wrapped in markdown fences, prose or `<think>` blocks are understood.
+  - Errors on Add Item explain what went wrong. For example: "HTTP 401: … The API key was rejected."
+- Photo detection no longer blocks the API server while the model is thinking.
+- `docker-compose.yml` maps `host.docker.internal` to the Docker host, so the Ollama and LM Studio presets work on Linux too.
+
 ## [2.4.0] — Unreleased
 
 Homebox-style asset details: what things are worth, what's under warranty, the paperwork that goes with them, and reminders. Release notes: [docs/release-notes/v2.4.0.md](docs/release-notes/v2.4.0.md).

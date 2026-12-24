@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { detectItemPhoto, post, upload } from "../api/client";
 import { useBins, useCategories, useFields, useInvalidate } from "../api/hooks";
 import type { Bin, Item } from "../api/types";
@@ -8,7 +8,7 @@ import { BinPickerSheet, TagInput, ZoneSelect } from "../components/pickers";
 import { CustomFieldInputs, draftToPayload, filledCustom, type CustomDraft } from "../components/customFields";
 import { DetailsFields, draftToInput, emptyDetails } from "../components/details";
 import { TopBar, errorText, useToast, where } from "../components/ui";
-import { useCurrency } from "../App";
+import { useCurrency, useSession } from "../App";
 
 const LAST_BIN = "kapaat:last-bin";
 
@@ -55,6 +55,7 @@ function AddItem({ presetBin }: { presetBin: string | null }) {
   const [custom, setCustom] = useState<CustomDraft>({});
   const { data: fields = [] } = useFields();
   const currency = useCurrency();
+  const { user, features } = useSession();
   const [mode, setMode] = useState<"manual" | "ai">("manual");
   const [detecting, setDetecting] = useState(false);
   const [picking, setPicking] = useState(false);
@@ -126,15 +127,26 @@ function AddItem({ presetBin }: { presetBin: string | null }) {
 
   return (
     <form className="stack" onSubmit={(e) => save(e, false)}>
-      <div className="segmented">
-        <button type="button" className={mode === "manual" ? "on" : ""} onClick={() => setMode("manual")}>Manual entry</button>
-        <button type="button" className={mode === "ai" ? "on" : ""} onClick={() => setMode("ai")}>AI from photo</button>
-      </div>
-      {mode === "ai" && (
+      {features.vision && user.role === "admin" ? (
+        <div className="segmented">
+          <button type="button" className={mode === "manual" ? "on" : ""} onClick={() => setMode("manual")}>Manual entry</button>
+          <button type="button" className={mode === "ai" ? "on" : ""} onClick={() => setMode("ai")}>AI from photo</button>
+        </div>
+      ) : (
+        user.role === "admin" && (
+          <div className="muted small">
+            Want Kapaat to fill this in from a photo? <Link to="/more#ai-from-photo">Set up AI from photo in Settings →</Link>
+          </div>
+        )
+      )}
+      {features.vision && user.role === "admin" && mode === "ai" && (
         <label className="field">
           Photo {detecting && <span className="muted small">Detecting item details…</span>}
           <input className="input" type="file" accept="image/*" capture="environment" onChange={(e) => pickPhoto(e.target.files?.[0] ?? null)} />
-          <span className="muted small">Take or choose a photo — AI fills in the fields below. Review before saving.</span>
+          <span className="muted small">
+            Take or choose a photo — AI fills in the fields below. Review before saving.
+            {!features.vision_local && " The photo is sent to your AI provider to be identified."}
+          </span>
         </label>
       )}
       <label className="field">

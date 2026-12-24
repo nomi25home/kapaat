@@ -36,6 +36,15 @@ class ReminderSettingsIn(BaseModel):
     hour: int | None = Field(default=None, ge=0, le=23)
 
 
+class VisionSettingsIn(BaseModel):
+    provider: str = Field(default="custom", max_length=32)
+    base_url: str = Field(default="", max_length=500)
+    model: str = Field(default="", max_length=200)
+    api_key: str | None = Field(default=None, max_length=500)  # blank/None keeps the stored key
+    clear_key: bool = False
+    enabled: bool = False
+
+
 class UserCreate(BaseModel):
     email: EmailStr
     name: str = Field(default="", max_length=120)
