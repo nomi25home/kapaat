@@ -296,6 +296,8 @@ function AiFromPhoto() {
           {keyKept && <button type="button" className="btn sm ghost" onClick={() => edit({ api_key: "", clear_key: true })}>Remove key</button>}
         </div>
         {data.key_set && !keyKept && !form.api_key && <span className="muted small">The saved key will be removed when you save.</span>}
+        {data.key_unreadable && !form.api_key && <span className="error small">The saved key can't be decrypted — SECRET_KEY has changed. Enter the key again.</span>}
+        <span className="muted small">Stored encrypted on the server and never shown again.</span>
       </label>
       <div className="row">
         <button className="btn sm primary" disabled={saving || !draft} onClick={() => save(form)}>{saving ? "Saving…" : "Save"}</button>

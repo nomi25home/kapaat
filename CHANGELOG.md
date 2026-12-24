@@ -11,7 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and
 ### Added
 
 - **Settings → AI from photo** (admins): pick a provider (OpenAI, OpenRouter, Google Gemini, Ollama, LM Studio, or any OpenAI-compatible endpoint), and the base URL and a vision model are filled in for you. Paste a key, or none for a local model, then **Test connection**: it sends a bundled sample photo through the real detection path and shows what came back, or the provider's error with a plain-language hint. Model names are suggested from the endpoint's `/models` list. It's off until you turn it on.
-- The API key is stored on the server only. Responses show whether a key is set and its last four characters, never the key itself. Leaving the field blank keeps the key, and **Remove key** deletes it. A saved key is only ever sent to the server it was entered for.
+- The API key is stored on the server only, **encrypted at rest** with a key derived from `SECRET_KEY`. Responses show whether a key is set and its last four characters, never the key itself, and the key is redacted from provider error messages and never logged. Leaving the field blank keeps the key, and **Remove key** deletes it. A saved key is only ever sent to the server it was entered for.
 
 ### Changed
 

@@ -10,17 +10,19 @@ Where the configuration comes from, in order of precedence:
    ``VISION_MODEL`` means ``auto`` (what an OpenAI-compatible router such as freellmapi expects).
 3. Otherwise the feature is off — the default for a fresh install.
 
-The API key is stored server-side only: :func:`public_config` is the only shape that
-leaves the API, and it carries a masked hint instead of the key.
+The API key is stored server-side only, encrypted at rest under SECRET_KEY (services/secretbox.py).
+:func:`public_config` is the only shape that leaves the API, and it carries a masked hint
+instead of the key; error messages from providers have the key redacted.
 """
 
 import base64
 import io
 import ipaddress
 import json
+import logging
 import re
 import time
-from dataclasses import asdict, dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -30,8 +32,10 @@ from sqlalchemy.orm import Session
 
 from ..config import get_settings
 from ..models import AppSetting
+from . import secretbox
 
 SETTINGS_KEY = "vision"
+log = logging.getLogger("kapaat.vision")
 SAMPLE_IMAGE = Path(__file__).resolve().parent.parent / "assets" / "vision-sample.jpg"
 
 _MAX_ATTEMPTS = 2
@@ -91,9 +95,10 @@ class VisionConfig:
     provider: str = "custom"
     base_url: str = ""
     model: str = ""
-    api_key: str = ""
+    api_key: str = field(default="", repr=False)  # never in reprs, logs or tracebacks
     enabled: bool = False
     source: str = "none"  # settings | env | none
+    key_unreadable: bool = False  # a saved key exists but SECRET_KEY no longer decrypts it
 
     @property
     def configured(self) -> bool:
@@ -129,23 +134,38 @@ def load_config(db: Session) -> VisionConfig:
         return env_config()
     v = row.value
     provider = v.get("provider") if v.get("provider") in PRESET_BY_ID else "custom"
+    key, unreadable = "", False
+    try:
+        key = secretbox.unseal(str(v.get("api_key_sealed") or ""))
+    except secretbox.Unreadable:
+        # Saved under a different SECRET_KEY: treat as no key, and tell the admin to re-enter it.
+        log.warning(
+            "The saved AI from photo API key can't be decrypted (SECRET_KEY changed?); enter it again."
+        )
+        unreadable = True
     return VisionConfig(
         provider=provider,
         base_url=str(v.get("base_url") or ""),
         model=str(v.get("model") or ""),
-        api_key=str(v.get("api_key") or ""),
+        api_key=key,
         enabled=bool(v.get("enabled")),
         source="settings",
+        key_unreadable=unreadable,
     )
 
 
 def save_config(db: Session, cfg: VisionConfig) -> VisionConfig:
+    """Store the config. The key is encrypted (see secretbox); it is never stored in plain text."""
     row = db.get(AppSetting, SETTINGS_KEY) or AppSetting(key=SETTINGS_KEY, value={})
-    data = asdict(cfg)
-    data.pop("source")
-    row.value = data
+    row.value = {
+        "provider": cfg.provider,
+        "base_url": cfg.base_url,
+        "model": cfg.model,
+        "api_key_sealed": secretbox.seal(cfg.api_key),
+        "enabled": cfg.enabled,
+    }
     db.merge(row)
-    return replace(cfg, source="settings")
+    return replace(cfg, source="settings", key_unreadable=False)
 
 
 def same_server(a: str, b: str) -> bool:
@@ -201,6 +221,7 @@ def public_config(cfg: VisionConfig) -> dict:
         "source": cfg.source,
         "key_set": bool(cfg.api_key),
         "key_hint": key_hint(cfg.api_key),
+        "key_unreadable": cfg.key_unreadable,
     }
 
 

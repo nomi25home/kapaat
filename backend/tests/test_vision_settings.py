@@ -2,6 +2,7 @@
 
 import io
 import json
+import logging
 
 import httpx
 import pytest
@@ -156,7 +157,7 @@ def test_key_is_masked_kept_when_blank_and_removable(admin):
     ).json()
     assert (body["key_set"], body["key_hint"]) == (False, "")
     with session_factory()() as db:
-        assert db.get(AppSetting, "vision").value["api_key"] == ""
+        assert db.get(AppSetting, "vision").value["api_key_sealed"] == ""
 
 
 def test_short_keys_get_no_hint(admin):
@@ -174,7 +175,8 @@ def test_stored_key_is_not_sent_to_a_different_server(admin, provider):
     assert body["key_set"] is False
 
 
-def test_key_never_appears_in_any_response_or_event(admin, provider):
+def test_key_never_appears_in_any_response_event_or_log(admin, provider, caplog):
+    caplog.set_level(logging.DEBUG)
     admin.put("/api/settings/vision", json=openai_form())
     form = openai_form(api_key="")
     responses = [
@@ -193,6 +195,33 @@ def test_key_never_appears_in_any_response_or_event(admin, provider):
         events = db.scalars(select(Event)).all()
         assert all("vision" not in f"{e.entity}.{e.action}" for e in events)
         assert KEY not in json.dumps([e.payload for e in events])
+    assert KEY not in caplog.text
+
+
+def test_key_is_encrypted_at_rest(admin):
+    admin.put("/api/settings/vision", json=openai_form())
+    with session_factory()() as db:
+        stored = db.get(AppSetting, "vision").value
+    assert KEY not in json.dumps(stored)
+    assert "api_key" not in stored
+    assert stored["api_key_sealed"].startswith("enc:v1:")
+    with session_factory()() as db:
+        cfg = vision.load_config(db)
+    assert cfg.api_key == KEY
+    assert KEY not in repr(cfg)
+
+
+def test_changed_secret_key_means_reenter_the_key(admin, provider, monkeypatch):
+    admin.put("/api/settings/vision", json=openai_form())
+    monkeypatch.setattr(get_settings(), "secret_key", "a-completely-different-secret-key-0123456789")
+    body = admin.get("/api/settings/vision").json()
+    assert (body["key_set"], body["key_unreadable"]) == (False, True)
+    # Nothing undecryptable is sent anywhere.
+    admin.post("/api/settings/vision/test", json=openai_form(api_key=""))
+    assert "Authorization" not in provider.calls[-1]["headers"]
+    # Entering the key again fixes it.
+    body = admin.put("/api/settings/vision", json=openai_form()).json()
+    assert (body["key_set"], body["key_unreadable"]) == (True, False)
 
 
 # --- validation and access ----------------------------------------------------------------------

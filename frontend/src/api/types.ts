@@ -223,6 +223,7 @@ export interface VisionSettings {
   source: "settings" | "env" | "none";
   key_set: boolean;
   key_hint: string;
+  key_unreadable: boolean;
   presets: VisionPreset[];
 }
 

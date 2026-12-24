@@ -199,7 +199,7 @@ AI from photo is off on a new install. An admin turns it on under **More → AI 
 
 **Where the settings come from.** Once an admin has saved this screen, its settings are used, and the `VISION_*` env vars are ignored. Until then, the `VISION_*` env vars apply, and a set `VISION_API_BASE` turns the feature on, as in earlier versions, so existing deployments keep working after an upgrade. Without either, the feature is off.
 
-The API key stays on the server. The app only ever shows its last four characters, and it's never included in webhook payloads or exports.
+The API key stays on the server, **encrypted** with a key derived from `SECRET_KEY`, so database dumps and backups hold only ciphertext. The app only ever shows its last four characters. The key is never logged, and it's never included in webhook payloads or exports. If you change `SECRET_KEY`, the saved key can't be decrypted any more: the settings screen says so, and you enter it again.
 
 ## API
 

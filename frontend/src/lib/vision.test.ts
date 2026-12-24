@@ -17,6 +17,7 @@ const saved: VisionSettings = {
   source: "settings",
   key_set: true,
   key_hint: "…1234",
+  key_unreadable: false,
   presets,
 };
 
