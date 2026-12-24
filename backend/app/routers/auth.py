@@ -13,7 +13,7 @@ from ..config import get_settings
 from ..deps import CurrentUser, Db, keyed_hash, new_csrf
 from ..models import LoginCode, User, utcnow
 from ..schemas import UserOut
-from ..services import mail, reminders
+from ..services import mail, reminders, vision
 from ..services.events import record
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -75,6 +75,7 @@ def features_payload(db: Db) -> dict:
         "currency": s.currency,
         "warranty_days": int(reminders.config(db)["warranty_days"]),
         "version": __version__,
+        "vision": vision.load_config(db).active,
     }
 
 

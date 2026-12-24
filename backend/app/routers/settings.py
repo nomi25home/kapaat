@@ -1,4 +1,5 @@
 import secrets
+import time
 from urllib.parse import urlparse
 
 import httpx
@@ -7,8 +8,8 @@ from sqlalchemy import func, select, update
 
 from ..deps import AdminUser, Db
 from ..models import AppSetting, Bin, Event, Item, utcnow
-from ..schemas import ReminderSettingsIn, WebhookIn
-from ..services import reminders, webhooks
+from ..schemas import ReminderSettingsIn, VisionSettingsIn, WebhookIn
+from ..services import reminders, vision, webhooks
 from ..services.events import WEBHOOK_KEY, record, webhook_config
 from ..services.queries import item_query
 from ..services.serialize import bin_snapshot, item_snapshot
@@ -135,3 +136,63 @@ def put_reminders(body: ReminderSettingsIn, db: Db, admin: AdminUser) -> dict:
 def run_reminders_now(db: Db, admin: AdminUser) -> dict:
     """Send anything due now, whatever the time of day. Already-sent reminders are not repeated."""
     return reminders.run_reminders(db).as_dict()
+
+
+# --- AI from photo ---------------------------------------------------------------------
+# The key goes in, never out: every response is built from vision.public_config().
+# These endpoints are plain `def`s so the (slow) model calls run in the threadpool.
+
+
+def _vision_payload(cfg: vision.VisionConfig) -> dict:
+    return {**vision.public_config(cfg), "presets": vision.PRESETS}
+
+
+def _vision_form(db: Db, body: VisionSettingsIn) -> vision.VisionConfig:
+    return vision.apply_form(vision.load_config(db), **body.model_dump())
+
+
+@router.get("/vision")
+def get_vision(db: Db, admin: AdminUser) -> dict:
+    return _vision_payload(vision.load_config(db))
+
+
+@router.put("/vision")
+def put_vision(body: VisionSettingsIn, db: Db, admin: AdminUser) -> dict:
+    cfg = _vision_form(db, body)
+    if cfg.base_url and urlparse(cfg.base_url).scheme not in {"http", "https"}:
+        raise HTTPException(422, "The base URL must start with http:// or https://")
+    if cfg.enabled:
+        if not cfg.configured:
+            raise HTTPException(422, "Set a base URL and a model before turning AI from photo on")
+        if cfg.key_required and not cfg.api_key:
+            label = vision.PRESET_BY_ID[cfg.provider]["label"]
+            raise HTTPException(422, f"{label} needs an API key")
+    # Deliberately no record(): settings changes never become webhook events.
+    cfg = vision.save_config(db, cfg)
+    db.commit()
+    return _vision_payload(cfg)
+
+
+@router.post("/vision/test")
+def test_vision(body: VisionSettingsIn, db: Db, admin: AdminUser) -> dict:
+    """Run the real detection path on the bundled sample photo, with the form's (unsaved) values."""
+    cfg = _vision_form(db, body)
+    started = time.monotonic()
+    try:
+        result = vision.detect_item(vision.SAMPLE_IMAGE.read_bytes(), cfg)
+    except vision.VisionError as exc:
+        return {"ok": False, **exc.as_dict(), "elapsed_ms": _ms(started), "model": cfg.model}
+    return {"ok": True, "result": result, "elapsed_ms": _ms(started), "model": cfg.model}
+
+
+@router.post("/vision/models")
+def vision_models(body: VisionSettingsIn, db: Db, admin: AdminUser) -> dict:
+    """Model names the endpoint offers, as suggestions. A failure is reported, never raised."""
+    try:
+        return {"models": vision.list_models(_vision_form(db, body)), "error": ""}
+    except vision.VisionError as exc:
+        return {"models": [], "error": exc.summary()}
+
+
+def _ms(started: float) -> int:
+    return round((time.monotonic() - started) * 1000)

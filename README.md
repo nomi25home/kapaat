@@ -176,10 +176,30 @@ All settings live in `.env`; [.env.example](.env.example) explains each one.
 | `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | no | Single sign-on; redirect URI is `BASE_URL/api/auth/oidc/callback` |
 | `OIDC_ADMIN_GROUP` | no | Group whose members become admins |
 | `WEBAUTHN_RP_ID` | no | Hostname of `BASE_URL`; turns on passkeys |
-| `VISION_API_BASE`, `VISION_API_KEY`, `VISION_MODEL` | no | OpenAI-compatible vision endpoint; enables "AI from photo" mode on Add Item, which fills in Name/Category/Notes/Tags from a photo |
+| `VISION_API_BASE`, `VISION_API_KEY`, `VISION_MODEL` | no | Starting configuration for "AI from photo". It's easier to set this up in the app (see [Enabling AI from photo](#enabling-ai-from-photo)). Settings saved there take precedence over these. The key is optional, and a blank model means `auto` |
 | `CURRENCY` | no | ISO currency code for item prices and totals (default `USD`) |
 | `TZ` | no | Time zone for reminder emails (default `UTC`); the send hour is set in the app under More → Reminders |
 | `KAPAAT_PORT` | no | Host port (default 8099) |
+
+
+### Enabling AI from photo
+
+AI from photo is off on a new install. An admin turns it on under **More → AI from photo**:
+
+1. **Pick a provider.** The base URL and a vision model are filled in for you, and you can change either. When the server lists its models, they're offered as you type.
+2. **Add a key** if the provider needs one.
+3. **Test connection.** Kapaat sends a small sample photo (a cup of espresso) through the same path Add Item uses, then shows what the model saw. If it fails, you see the provider's error and a hint.
+4. **Turn it on and Save.** The **AI from photo** mode then appears on Add Item for everyone.
+
+| Setup | What to enter |
+|---|---|
+| **Cloud** (OpenAI, OpenRouter, Google Gemini) | Pick the provider and paste an API key from its dashboard. The defaults are inexpensive vision models (`gpt-4o-mini`, `google/gemini-2.5-flash`, `gemini-2.5-flash`). |
+| **Local** (Ollama, LM Studio) | No key needed. Install a vision model first, e.g. `ollama pull qwen2.5vl:7b`. The address must be reachable **from the Kapaat container**, not just from your laptop. Inside Docker, `localhost` means Kapaat itself, so the presets use `host.docker.internal` (mapped to the Docker host in `docker-compose.yml`). For another machine, use its LAN IP, e.g. `http://192.168.1.20:11434/v1`. Ollama has to listen on the network (`OLLAMA_HOST=0.0.0.0`), and so does LM Studio ("Serve on Local Network"). |
+| **Custom or router** (LiteLLM, vLLM, freellmapi and others) | Choose **Custom**, enter the base URL (usually ending in `/v1`), a model name (`auto` for routers that pick one) and a key if the server needs one. |
+
+**Where the settings come from.** Once an admin has saved this screen, its settings are used, and the `VISION_*` env vars are ignored. Until then, the `VISION_*` env vars apply, and a set `VISION_API_BASE` turns the feature on, as in earlier versions, so existing deployments keep working after an upgrade. Without either, the feature is off.
+
+The API key stays on the server. The app only ever shows its last four characters, and it's never included in webhook payloads or exports.
 
 ## API
 

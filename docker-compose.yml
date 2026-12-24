@@ -24,6 +24,9 @@ services:
       DATABASE_URL: postgresql+psycopg://kapaat:${POSTGRES_PASSWORD}@db:5432/kapaat
     volumes:
       - kapaat_photos:/data/photos
+    extra_hosts:
+      # Lets the AI from photo presets reach Ollama / LM Studio running on the Docker host.
+      - "host.docker.internal:host-gateway"
     depends_on:
       db:
         condition: service_healthy

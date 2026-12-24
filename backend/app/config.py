@@ -41,9 +41,11 @@ class Settings(BaseSettings):
     tz: str = "UTC"  # the TZ environment variable; reminders go out at REMINDER hour in this zone
     reminder_worker: bool = True
 
-    vision_api_base: str = ""  # e.g. https://freellmapi.home.mihirfamily.com/v1 ("" disables AI detection)
-    vision_api_key: str = ""
-    vision_model: str = "auto"  # "auto" lets an OpenAI-compatible router fail over across providers
+    # AI from photo. These are only the starting point: once an admin saves Settings → AI from
+    # photo, the saved settings win and these are ignored (see services/vision.py).
+    vision_api_base: str = ""  # OpenAI-compatible base URL, e.g. https://api.openai.com/v1 ("" = off)
+    vision_api_key: str = ""  # optional; keyless local servers (Ollama, LM Studio) need none
+    vision_model: str = ""  # empty means "auto", which OpenAI-compatible routers understand
 
     @property
     def public_url(self) -> str:
